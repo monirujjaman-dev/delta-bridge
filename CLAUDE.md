@@ -15,4 +15,6 @@ SQL Server schema/data compare and sync tool. .NET 10, WPF desktop app plus a CL
 - Warnings are errors (`Directory.Build.props`).
 - Core has no UI dependencies; keep comparison logic pure and unit-tested with `ModelBuilder` helpers.
 - Catalog queries must run on SQL Server 2016 (major version 13) and later.
-- New schema features need: a catalog query, a model field, comparer rules with a risk level, scripter output, a unit test, and a line in the integration sample schemas.
+- New schema features need: a catalog query, a model field, comparer rules with a risk level (and `ElementType` plus source/target elements on the `Change`), scripter output, sync generator handling, a unit test, and a line in the integration sample schemas.
+- Sync scripts must stay valid on SQL Server 2016 RTM: use `ALTER` for changed modules (not `CREATE OR ALTER`), `DROP … IF EXISTS` is fine.
+- `SyncScriptTests` (integration) is the real check for the generator: it deploys Source onto a copy of Target with rows in it and requires a re-compare to be identical.

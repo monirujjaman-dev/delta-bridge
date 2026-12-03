@@ -15,6 +15,7 @@ public sealed partial class SchemaCompareViewModel : ObservableObject
 {
     private readonly CompareService _compareService;
     private CompareRequest? _lastRequest;
+    private SchemaComparison? _lastResult;
     private CancellationTokenSource? _cancellation;
 
     public SchemaCompareViewModel(CompareService compareService)
@@ -58,6 +59,9 @@ public sealed partial class SchemaCompareViewModel : ObservableObject
         View.Filter = o => o is ObjectDiffItem item && IsVisible(item);
     }
 
+    /// <summary>Raised with the selected objects when the user asks for a sync script.</summary>
+    public event EventHandler<SyncRequest>? ScriptRequested;
+
     public ObservableCollection<ObjectDiffItem> Items { get; } = [];
 
     /// <summary>The filtered, grouped list shown on screen.</summary>
@@ -77,7 +81,7 @@ public sealed partial class SchemaCompareViewModel : ObservableObject
     private ObjectDiffItem? _selected;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RecompareCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RecompareCommand), nameof(GenerateScriptCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -185,10 +189,14 @@ public sealed partial class SchemaCompareViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanGenerateScript))]
-    private void GenerateScript() =>
-        StatusText = $"{IncludedCount} objects selected. Sync script generation is the next milestone.";
+    private void GenerateScript()
+    {
+        // Only what is on screen counts: objects of a type that is switched off stay out, even if ticked.
+        var selection = Items.Where(i => i.IsSelected && IsTypeIncluded(i)).Select(i => i.Diff).ToList();
+        ScriptRequested?.Invoke(this, new SyncRequest(_lastRequest!, _lastResult!, selection));
+    }
 
-    private bool CanGenerateScript() => IncludedCount > 0;
+    private bool CanGenerateScript() => IncludedCount > 0 && _lastResult is not null && !IsBusy;
 
     partial void OnSearchTextChanged(string value) => Refresh();
 
@@ -208,6 +216,7 @@ public sealed partial class SchemaCompareViewModel : ObservableObject
 
     private void Load(SchemaComparison result)
     {
+        _lastResult = result;
         foreach (var item in Items)
         {
             item.PropertyChanged -= OnItemChanged;

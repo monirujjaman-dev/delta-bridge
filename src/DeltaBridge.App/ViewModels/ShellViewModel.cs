@@ -9,7 +9,7 @@ public sealed record NavItem(string Label, Geometry Icon, object Page);
 /// <summary>Owns the navigation rail and the page shown next to it.</summary>
 public sealed partial class ShellViewModel : ObservableObject
 {
-    public ShellViewModel(HomeViewModel home, SchemaCompareViewModel schemaCompare)
+    public ShellViewModel(HomeViewModel home, SchemaCompareViewModel schemaCompare, SyncScriptViewModel syncScript)
     {
         var schemaItem = new NavItem("Schema", Icon("Icon.Schema"), schemaCompare);
         NavItems =
@@ -26,6 +26,22 @@ public sealed partial class ShellViewModel : ObservableObject
         {
             SelectedNav = schemaItem;
             await schemaCompare.RunAsync(request);
+        };
+
+        // The script page belongs to the Schema item: it opens from the compare page and goes back to it.
+        schemaCompare.ScriptRequested += async (_, request) =>
+        {
+            Current = syncScript;
+            await syncScript.LoadAsync(request);
+        };
+
+        syncScript.BackRequested += async (_, compareAgain) =>
+        {
+            Current = schemaCompare;
+            if (compareAgain)
+            {
+                await schemaCompare.RecompareCommand.ExecuteAsync(null);
+            }
         };
 
         _selectedNav = NavItems[0];

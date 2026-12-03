@@ -14,4 +14,10 @@ public sealed record SqlModule(
     bool IsSchemaBound = false) : ISchemaObject
 {
     public bool IsEncrypted => Definition is null;
+
+    /// <summary>
+    /// Tables, views, functions and procedures this module refers to, from
+    /// <c>sys.sql_expression_dependencies</c>. Used to create and drop modules in a working order.
+    /// </summary>
+    public IReadOnlyList<ObjectName> References { get; init; } = [];
 }

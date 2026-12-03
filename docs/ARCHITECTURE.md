@@ -10,7 +10,8 @@
                      │ Catalog  → reads sys.* in one batch │
                      │ Model    → immutable schema records │
                      │ Compare  → SchemaComparer, risks    │
-                     │ Scripting→ CREATE scripts           │
+                     │ Scripting→ CREATE / ALTER statements│
+                     │ Sync     → script, pre-flight,deploy│
                      │ Connections → profiles, testing     │
                      └──────────────────┬──────────────────┘
                               Microsoft.Data.SqlClient
@@ -40,11 +41,31 @@ Each `Change` has a `ChangeRisk`. The object's risk is the highest of its change
 
 The app uses the built-in WPF Fluent theme (`ThemeMode="Dark"`) and colour tokens in `Themes/Tokens.xaml`. Diff status always has a glyph (≠ + − =) as well as a colour. Objects are compared once; the type and status filters work on the in-memory result through an `ICollectionView`, so toggling is instant.
 
-## Next: sync scripts
+## Sync scripts
 
-The script generator will:
+`SyncScriptGenerator` turns the selected `ObjectDiff`s into a `SyncScript`: numbered steps, each a list of T-SQL batches, plus pre-flight `SyncWarning`s. It reads the whole comparison, equal objects included, because those show what else exists in the target, such as foreign keys in other tables that point at a table being changed. Each comparer `Change` carries the element it is about (`ElementType`, `SourceElement`, `TargetElement`), so the generator does not compare anything again.
 
-1. Order objects with a dependency graph (foreign keys and `sys.sql_expression_dependencies`).
-2. Use `ALTER TABLE` when it is safe, and rebuild the table (create, copy, swap, re-create keys) when it is not.
-3. Use `CREATE OR ALTER` for modules (SQL Server 2016 SP1 and later).
-4. Run pre-flight checks, for example counting rows that would lose data.
+Step order:
+
+1. Create missing schemas.
+2. Drop modules: dependents first, using `sys.sql_expression_dependencies` (`SqlModule.References`).
+3. Drop foreign keys: those removed or changed, those on dropped or rebuilt tables, and those in any table that point at a dropped, rebuilt or re-keyed table.
+4. Drop tables, then create tables (without foreign keys), then alter and rebuild tables.
+5. Add foreign keys, once every table exists.
+6. Create or alter modules, used objects first; functions, views, procedures, then triggers otherwise.
+
+Tables change in place where SQL Server allows it:
+
+- `ALTER COLUMN` fails while a check, index, computed column or foreign key uses the column. The generator finds those with `SqlText.Identifiers`, drops them, and adds them back unchanged afterwards. Defaults do not block `ALTER COLUMN`; a dropped column's default is dropped first.
+- An in-place change is split into up to three batches: drops and alters, new columns, then defaults, keys, indexes and checks. SQL Server compiles a batch against the table as it was when the batch started, so a filtered index re-created in the same batch as an `ALTER COLUMN` would be checked against the old type.
+- Identity changes, and column order when it is compared, need a rebuild: create `tmp_db_<name>` without constraints, copy the rows (`IDENTITY_INSERT` when needed; new columns get their default), drop the old table, `sp_rename`, then add keys, defaults, indexes and checks under their real names. Triggers on the table are created again; rebuilding is a blocker when triggers were not compared.
+
+Changed modules are scripted with `ALTER` (`SqlText.ToAlter`), which keeps permissions and works on SQL Server 2016 RTM. A module whose type changes is dropped and created.
+
+`WarningLevel` runs from `Info` through `Caution` (may fail, or locks a table) and `DataLoss` (the user must tick each one) to `Blocker` (the selection cannot work, for example a dropped table that an unselected table still references). `PreflightChecker` runs each warning's `CountQuery` against the target, read-only and `READ UNCOMMITTED`, to show how many rows a change affects.
+
+`SyncScript.ToSql()` renders a file for SSMS or sqlcmd: session settings, a check that it runs against the database it was made for, one transaction, and after every batch a guard (`IF @@ERROR <> 0 … ROLLBACK; IF @@TRANCOUNT = 0 SET NOEXEC ON`) that stops at the first error. `SyncDeployer` runs the same steps batch by batch inside a `SqlTransaction` and rolls back on the first error, so it never has to split text on `GO`.
+
+In the app, Generate sync script opens the review page: the script, the pre-flight checks with row counts, and Deploy. Deploy stays disabled until every data-loss warning is ticked, there are no blockers, and, for a PROD target, the database name is typed out. After a deploy the databases are compared again.
+
+Not handled yet: renames (a rename shows as drop + create), moving data between columns, rollback scripts, backups before deploy, and objects the catalog reader does not read.

@@ -32,8 +32,40 @@ public enum ChangeRisk
     DataLoss,
 }
 
+/// <summary>The part of an object a change applies to.</summary>
+public enum ElementType
+{
+    /// <summary>The whole object: created, dropped, or a module whose definition changed.</summary>
+    Object,
+    Column,
+    DataType,
+    Nullability,
+    Identity,
+    Collation,
+    Default,
+    ComputedColumn,
+    ColumnOrder,
+    PrimaryKey,
+    Index,
+    ForeignKey,
+    CheckConstraint,
+}
+
 /// <param name="Element">What changed, e.g. a column or index name; empty for the whole object.</param>
-public sealed record Change(ChangeKind Kind, string Element, string Description, ChangeRisk Risk = ChangeRisk.None);
+public sealed record Change(ChangeKind Kind, string Element, string Description, ChangeRisk Risk = ChangeRisk.None)
+{
+    public ElementType ElementType { get; init; }
+
+    /// <summary>
+    /// The element as the source has it (the desired state): a <see cref="Model.Column"/>,
+    /// <see cref="Model.TableIndex"/>, <see cref="Model.ForeignKey"/> or <see cref="Model.CheckConstraint"/>.
+    /// <c>null</c> when the element is removed or the change applies to the whole object.
+    /// </summary>
+    public object? SourceElement { get; init; }
+
+    /// <summary>The element as the target has it today; <c>null</c> when it is added.</summary>
+    public object? TargetElement { get; init; }
+}
 
 /// <summary>The comparison result for one object. Source is the desired state, target is what will change.</summary>
 public sealed record ObjectDiff(

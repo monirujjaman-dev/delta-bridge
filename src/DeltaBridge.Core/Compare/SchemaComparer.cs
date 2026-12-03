@@ -121,7 +121,7 @@ public sealed class SchemaComparer
                 var risk = !s.IsNullable && s.Default is null && s.Identity is null && s.Computed is null
                     ? ChangeRisk.MayFail // NOT NULL without a default fails when the table has rows
                     : ChangeRisk.None;
-                changes.Add(new Change(ChangeKind.Added, s.Name, $"Add column {s.Name} {Describe(s)}", risk));
+                changes.Add(new Change(ChangeKind.Added, s.Name, $"Add column {s.Name} {Describe(s)}", risk) { ElementType = ElementType.Column, SourceElement = s });
                 continue;
             }
 
@@ -130,7 +130,7 @@ public sealed class SchemaComparer
 
         foreach (var t in target.Columns.Where(c => !sourceNames.Contains(c.Name)))
         {
-            changes.Add(new Change(ChangeKind.Removed, t.Name, $"Drop column {t.Name} {t.DataType}", ChangeRisk.DataLoss));
+            changes.Add(new Change(ChangeKind.Removed, t.Name, $"Drop column {t.Name} {t.DataType}", ChangeRisk.DataLoss) { ElementType = ElementType.Column, TargetElement = t });
         }
 
         if (!_options.IgnoreColumnOrder)
@@ -139,7 +139,7 @@ public sealed class SchemaComparer
             var targetOrder = target.Columns.Where(c => sourceNames.Contains(c.Name)).Select(c => c.Name);
             if (!sourceOrder.SequenceEqual(targetOrder, _names))
             {
-                changes.Add(new Change(ChangeKind.Modified, string.Empty, "Column order changed", ChangeRisk.Rebuild));
+                changes.Add(new Change(ChangeKind.Modified, string.Empty, "Column order changed", ChangeRisk.Rebuild) { ElementType = ElementType.ColumnOrder });
             }
         }
     }
@@ -153,7 +153,8 @@ public sealed class SchemaComparer
                 || !SameExpression(s.Computed.Definition, t.Computed.Definition))
             {
                 changes.Add(new Change(ChangeKind.Modified, s.Name,
-                    $"Computed column {s.Name}: {Describe(t)} → {Describe(s)}", ChangeRisk.Rebuild));
+                    $"Computed column {s.Name}: {Describe(t)} → {Describe(s)}", ComputedChangeRisk(s, t))
+                    { ElementType = ElementType.ComputedColumn, SourceElement = s, TargetElement = t });
             }
 
             return;
@@ -162,31 +163,35 @@ public sealed class SchemaComparer
         if (!SameType(s.DataType, t.DataType))
         {
             var risk = TypeChangeRisk(from: t.DataType, to: s.DataType);
-            changes.Add(new Change(ChangeKind.Modified, s.Name, $"{s.Name}: {t.DataType} → {s.DataType}", risk));
+            changes.Add(new Change(ChangeKind.Modified, s.Name, $"{s.Name}: {t.DataType} → {s.DataType}", risk) { ElementType = ElementType.DataType, SourceElement = s, TargetElement = t });
         }
 
         if (s.IsNullable != t.IsNullable)
         {
-            changes.Add(s.IsNullable
+            var change = s.IsNullable
                 ? new Change(ChangeKind.Modified, s.Name, $"{s.Name}: NOT NULL → NULL")
-                : new Change(ChangeKind.Modified, s.Name, $"{s.Name}: NULL → NOT NULL (fails if NULLs exist)", ChangeRisk.MayFail));
+                : new Change(ChangeKind.Modified, s.Name, $"{s.Name}: NULL → NOT NULL (fails if NULLs exist)", ChangeRisk.MayFail);
+            changes.Add(change with { ElementType = ElementType.Nullability, SourceElement = s, TargetElement = t });
         }
 
         if (s.Identity != t.Identity)
         {
             changes.Add(new Change(ChangeKind.Modified, s.Name,
-                $"{s.Name}: identity {DescribeIdentity(t.Identity)} → {DescribeIdentity(s.Identity)}", ChangeRisk.Rebuild));
+                $"{s.Name}: identity {DescribeIdentity(t.Identity)} → {DescribeIdentity(s.Identity)}", ChangeRisk.Rebuild)
+                { ElementType = ElementType.Identity, SourceElement = s, TargetElement = t });
         }
 
         if (s.Collation is not null && t.Collation is not null && !string.Equals(s.Collation, t.Collation, StringComparison.OrdinalIgnoreCase))
         {
-            changes.Add(new Change(ChangeKind.Modified, s.Name, $"{s.Name}: collation {t.Collation} → {s.Collation}", ChangeRisk.MayFail));
+            changes.Add(new Change(ChangeKind.Modified, s.Name, $"{s.Name}: collation {t.Collation} → {s.Collation}", ChangeRisk.MayFail)
+                { ElementType = ElementType.Collation, SourceElement = s, TargetElement = t });
         }
 
         if (!SameDefault(s.Default, t.Default))
         {
             changes.Add(new Change(ChangeKind.Modified, s.Name,
-                $"{s.Name}: default {t.Default?.Definition ?? "(none)"} → {s.Default?.Definition ?? "(none)"}"));
+                $"{s.Name}: default {t.Default?.Definition ?? "(none)"} → {s.Default?.Definition ?? "(none)"}")
+                { ElementType = ElementType.Default, SourceElement = s, TargetElement = t });
         }
     }
 
@@ -197,15 +202,16 @@ public sealed class SchemaComparer
         var tPk = target.PrimaryKey;
         if (sPk is not null && tPk is null)
         {
-            changes.Add(new Change(ChangeKind.Added, sPk.Name, $"Add primary key {Columns(sPk)}"));
+            changes.Add(new Change(ChangeKind.Added, sPk.Name, $"Add primary key {Columns(sPk)}") { ElementType = ElementType.PrimaryKey, SourceElement = sPk });
         }
         else if (sPk is null && tPk is not null)
         {
-            changes.Add(new Change(ChangeKind.Removed, tPk.Name, $"Drop primary key {tPk.Name}"));
+            changes.Add(new Change(ChangeKind.Removed, tPk.Name, $"Drop primary key {tPk.Name}") { ElementType = ElementType.PrimaryKey, TargetElement = tPk });
         }
         else if (sPk is not null && tPk is not null && !SameIndex(sPk, tPk, compareNames: !sPk.IsSystemNamed && !tPk.IsSystemNamed))
         {
-            changes.Add(new Change(ChangeKind.Modified, sPk.Name, $"Primary key {Columns(tPk)} → {Columns(sPk)}"));
+            changes.Add(new Change(ChangeKind.Modified, sPk.Name, $"Primary key {Columns(tPk)} → {Columns(sPk)}")
+                { ElementType = ElementType.PrimaryKey, SourceElement = sPk, TargetElement = tPk });
         }
 
         var targetIndexes = target.Indexes.Where(i => !i.IsPrimaryKey).ToDictionary(i => i.Name, _names);
@@ -215,17 +221,18 @@ public sealed class SchemaComparer
         {
             if (!targetIndexes.TryGetValue(s.Name, out var t))
             {
-                changes.Add(new Change(ChangeKind.Added, s.Name, $"Add {DescribeIndex(s)} {s.Name} {Columns(s)}"));
+                changes.Add(new Change(ChangeKind.Added, s.Name, $"Add {DescribeIndex(s)} {s.Name} {Columns(s)}") { ElementType = ElementType.Index, SourceElement = s });
             }
             else if (!SameIndex(s, t, compareNames: false))
             {
-                changes.Add(new Change(ChangeKind.Modified, s.Name, $"Index {s.Name}: {DescribeIndex(t)} {Columns(t)} → {DescribeIndex(s)} {Columns(s)}"));
+                changes.Add(new Change(ChangeKind.Modified, s.Name, $"Index {s.Name}: {DescribeIndex(t)} {Columns(t)} → {DescribeIndex(s)} {Columns(s)}")
+                    { ElementType = ElementType.Index, SourceElement = s, TargetElement = t });
             }
         }
 
         foreach (var t in targetIndexes.Values.Where(i => !sourceIndexNames.Contains(i.Name)))
         {
-            changes.Add(new Change(ChangeKind.Removed, t.Name, $"Drop {DescribeIndex(t)} {t.Name}"));
+            changes.Add(new Change(ChangeKind.Removed, t.Name, $"Drop {DescribeIndex(t)} {t.Name}") { ElementType = ElementType.Index, TargetElement = t });
         }
     }
 
@@ -238,17 +245,19 @@ public sealed class SchemaComparer
         {
             if (!targetKeys.TryGetValue(s.Name, out var t))
             {
-                changes.Add(new Change(ChangeKind.Added, s.Name, $"Add foreign key {s.Name} → {s.ReferencedTable}", ChangeRisk.MayFail));
+                changes.Add(new Change(ChangeKind.Added, s.Name, $"Add foreign key {s.Name} → {s.ReferencedTable}", ChangeRisk.MayFail)
+                    { ElementType = ElementType.ForeignKey, SourceElement = s });
             }
             else if (!SameForeignKey(s, t))
             {
-                changes.Add(new Change(ChangeKind.Modified, s.Name, $"Foreign key {s.Name} changed", ChangeRisk.MayFail));
+                changes.Add(new Change(ChangeKind.Modified, s.Name, $"Foreign key {s.Name} changed", ChangeRisk.MayFail)
+                    { ElementType = ElementType.ForeignKey, SourceElement = s, TargetElement = t });
             }
         }
 
         foreach (var t in target.ForeignKeys.Where(f => !sourceNames.Contains(f.Name)))
         {
-            changes.Add(new Change(ChangeKind.Removed, t.Name, $"Drop foreign key {t.Name}"));
+            changes.Add(new Change(ChangeKind.Removed, t.Name, $"Drop foreign key {t.Name}") { ElementType = ElementType.ForeignKey, TargetElement = t });
         }
     }
 
@@ -265,18 +274,19 @@ public sealed class SchemaComparer
 
             if (t is null)
             {
-                changes.Add(new Change(ChangeKind.Added, s.Name, $"Add check {s.Definition}", ChangeRisk.MayFail));
+                changes.Add(new Change(ChangeKind.Added, s.Name, $"Add check {s.Definition}", ChangeRisk.MayFail) { ElementType = ElementType.CheckConstraint, SourceElement = s });
                 continue;
             }
 
             unmatchedTarget.Remove(t);
             if (!SameExpression(s.Definition, t.Definition) || s.IsDisabled != t.IsDisabled)
             {
-                changes.Add(new Change(ChangeKind.Modified, s.Name, $"Check {s.Name}: {t.Definition} → {s.Definition}", ChangeRisk.MayFail));
+                changes.Add(new Change(ChangeKind.Modified, s.Name, $"Check {s.Name}: {t.Definition} → {s.Definition}", ChangeRisk.MayFail)
+                    { ElementType = ElementType.CheckConstraint, SourceElement = s, TargetElement = t });
             }
         }
 
-        changes.AddRange(unmatchedTarget.Select(t => new Change(ChangeKind.Removed, t.Name, $"Drop check {t.Name}")));
+        changes.AddRange(unmatchedTarget.Select(t => new Change(ChangeKind.Removed, t.Name, $"Drop check {t.Name}") { ElementType = ElementType.CheckConstraint, TargetElement = t }));
     }
 
     // ---------------------------------------------------------------- helpers
@@ -353,6 +363,15 @@ public sealed class SchemaComparer
 
         return ChangeRisk.DataLoss;
     }
+
+    /// <summary>
+    /// Computed columns are dropped and added again. Values are only lost when a stored column
+    /// becomes computed; a computed column that becomes stored starts out NULL or with its default.
+    /// </summary>
+    private static ChangeRisk ComputedChangeRisk(Column source, Column target) =>
+        target.Computed is null ? ChangeRisk.DataLoss
+        : source.Computed is null && !source.IsNullable && source.Default is null ? ChangeRisk.MayFail
+        : ChangeRisk.None;
 
     private static string Describe(Column c) =>
         c.Computed is not null

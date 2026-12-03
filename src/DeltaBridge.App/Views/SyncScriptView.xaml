@@ -1,0 +1,211 @@
+<UserControl x:Class="DeltaBridge.App.Views.SyncScriptView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:DeltaBridge.App.ViewModels"
+             xmlns:conn="clr-namespace:DeltaBridge.Core.Connections;assembly=DeltaBridge.Core"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:SyncScriptViewModel}">
+  <UserControl.InputBindings>
+    <KeyBinding Key="Escape" Command="{Binding BackCommand}" />
+    <KeyBinding Key="S" Modifiers="Control" Command="{Binding SaveCommand}" />
+  </UserControl.InputBindings>
+
+  <UserControl.Resources>
+    <Style x:Key="StepDot" TargetType="Border">
+      <Setter Property="Width" Value="22" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="CornerRadius" Value="11" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="28" />
+    </Grid.RowDefinitions>
+
+    <!-- ===== Header: back, steps, target ===== -->
+    <Border Background="{StaticResource Brush.SurfaceSunken}" BorderBrush="#1A2028" BorderThickness="0,0,0,1" Padding="20,12">
+      <DockPanel>
+        <Button DockPanel.Dock="Left" Command="{Binding BackCommand}" ToolTip="Back to compare (Esc)" Margin="0,0,20,0">
+          <TextBlock Text="← Back to compare" />
+        </Button>
+
+        <Border DockPanel.Dock="Right" CornerRadius="8" Background="{StaticResource Brush.Surface}" BorderThickness="1" Padding="10,6">
+          <Border.Style>
+            <Style TargetType="Border">
+              <Setter Property="BorderBrush" Value="#24303D" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding TargetEnvironment}" Value="{x:Static conn:EnvironmentTag.Prod}">
+                  <Setter Property="BorderBrush" Value="#6E1F23" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Border.Style>
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="TARGET" Style="{StaticResource Text.Overline}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ContentPresenter Content="{Binding TargetEnvironment}" Margin="0,0,8,0" />
+            <TextBlock Text="{Binding TargetLabel}" Style="{StaticResource Text.Mono}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+
+        <!-- Compare › Review script › Deploy -->
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Border Style="{StaticResource StepDot}" Background="{StaticResource Brush.OkBg}">
+            <TextBlock Text="✓" Foreground="{StaticResource Brush.Ok}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Text="Compare" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+          <TextBlock Text="›" Style="{StaticResource Text.Muted}" Margin="12,0" VerticalAlignment="Center" />
+          <Border Style="{StaticResource StepDot}" Background="{StaticResource Brush.Accent}">
+            <TextBlock Text="2" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Text="Review script" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock Text="›" Style="{StaticResource Text.Muted}" Margin="12,0" VerticalAlignment="Center" />
+          <Border Style="{StaticResource StepDot}" Background="{StaticResource Brush.SurfaceHover}">
+            <TextBlock Text="3" Foreground="{StaticResource Brush.TextMuted}" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <TextBlock Text="Deploy" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Row="1" Margin="16">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="16" />
+        <ColumnDefinition Width="400" />
+      </Grid.ColumnDefinitions>
+
+      <!-- ===== The script ===== -->
+      <Border Style="{StaticResource Card}">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="14,10">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Command="{Binding CopyCommand}" Content="Copy" Margin="0,0,8,0" />
+                <Button Command="{Binding SaveCommand}" Content="Save .sql" ToolTip="Save the script (Ctrl+S)" />
+              </StackPanel>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding FileName}" Style="{StaticResource Text.Mono}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Summary}" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,2,0,0" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <TextBox Text="{Binding ScriptText, Mode=OneWay}" IsReadOnly="True" IsReadOnlyCaretVisible="True"
+                   FontFamily="{StaticResource Font.Mono}" FontSize="12" BorderThickness="0" Padding="14,10"
+                   Background="{StaticResource Brush.SurfaceSunken}" Foreground="#D1D9E0"
+                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"
+                   AutomationProperties.Name="Sync script" />
+        </DockPanel>
+      </Border>
+
+      <!-- ===== Pre-flight checks and deploy ===== -->
+      <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+          <DockPanel Margin="0,0,0,10">
+            <TextBlock DockPanel.Dock="Right" Text="Counting affected rows…" Style="{StaticResource Text.Muted}" FontSize="11"
+                       Visibility="{Binding IsCountingRows, Converter={StaticResource BoolToVisibility}}" />
+            <TextBlock Text="PRE-FLIGHT CHECKS" Style="{StaticResource Text.Overline}" />
+          </DockPanel>
+
+          <Border Style="{StaticResource Card}" Padding="12,10" Margin="0,0,0,8"
+                  Visibility="{Binding HasNoWarnings, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="No risky changes: nothing is dropped, narrowed or rebuilt." TextWrapping="Wrap" Foreground="{StaticResource Brush.Ok}" />
+          </Border>
+
+          <ItemsControl ItemsSource="{Binding Warnings}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type vm:WarningItem}">
+                <Border Style="{StaticResource Card}" Padding="12,10" Margin="0,0,0,8">
+                  <StackPanel>
+                    <DockPanel>
+                      <ContentPresenter DockPanel.Dock="Left" Content="{Binding Level}" VerticalAlignment="Top" Margin="0,1,10,0" />
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    <TextBlock Text="{Binding RowsText}" FontWeight="SemiBold" Margin="0,6,0,0">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding RowsText}" Value="{x:Null}">
+                              <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                    <CheckBox Content="I understand this data will be lost" IsChecked="{Binding IsAcknowledged}" Margin="0,8,0,0"
+                              Visibility="{Binding NeedsAcknowledgement, Converter={StaticResource BoolToVisibility}}" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <!-- Deploy -->
+          <TextBlock Text="DEPLOY" Style="{StaticResource Text.Overline}" Margin="0,14,0,10" />
+          <Border Style="{StaticResource Card}" Padding="14,12">
+            <StackPanel>
+              <TextBlock TextWrapping="Wrap" Style="{StaticResource Text.Muted}">
+                <Run Text="All steps run in one transaction on" /> <Run Text="{Binding TargetLabel, Mode=OneWay}" FontWeight="SemiBold" Foreground="{StaticResource Brush.Text}" /><Run Text=". If any step fails, everything is rolled back. Afterwards the databases are compared again to check the result." />
+              </TextBlock>
+
+              <StackPanel Margin="0,12,0,0" Visibility="{Binding IsProd, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock TextWrapping="Wrap">
+                  <Run Text="This deploys to" /> <Run Text="PROD" FontWeight="SemiBold" Foreground="{StaticResource Brush.Target}" /><Run Text=". Type" /> <Run Text="{Binding TargetDatabase, Mode=OneWay}" FontFamily="{StaticResource Font.Mono}" FontWeight="SemiBold" /> <Run Text="to confirm." />
+                </TextBlock>
+                <TextBox Text="{Binding ConfirmText, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}" Margin="0,8,0,0"
+                         AutomationProperties.Name="Type the target database name to confirm" />
+              </StackPanel>
+
+              <Button Command="{Binding DeployCommand}" HorizontalAlignment="Stretch" Margin="0,12,0,0">
+                <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource Button.Primary}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsProd}" Value="True">
+                        <Setter Property="Background" Value="#B62324" />
+                        <Setter Property="BorderBrush" Value="#B62324" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Button.Style>
+                <TextBlock>
+                  <Run Text="Deploy to" /> <Run Text="{Binding TargetDatabase, Mode=OneWay}" />
+                </TextBlock>
+              </Button>
+              <TextBlock Text="{Binding DeployHint}" Style="{StaticResource Text.Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+              <!-- Progress and result -->
+              <StackPanel Margin="0,14,0,0" Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl ItemsSource="{Binding DeploySteps}" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:DeployStepItem}">
+                      <StackPanel Orientation="Horizontal" Margin="0,2">
+                        <ContentPresenter Content="{Binding State}" />
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Mono}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap" Margin="0,10,0,0" FontWeight="SemiBold" />
+                <Button Command="{Binding BackCommand}" Content="Back to compare" HorizontalAlignment="Left" Margin="0,10,0,0" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+
+    <!-- ===== Status bar ===== -->
+    <Border Grid.Row="2" Background="{StaticResource Brush.SurfaceSunken}" BorderBrush="#1A2028" BorderThickness="0,1,0,0" Padding="16,0">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Text="Esc back · Ctrl+S save" FontSize="11" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding StatusText}" FontSize="11" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

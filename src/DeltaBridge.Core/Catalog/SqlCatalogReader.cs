@@ -30,7 +30,7 @@ public sealed class SqlCatalogReader : ICatalogReader
 
         if (readModules)
         {
-            batch.Append(CatalogQueries.Modules(types));
+            batch.Append(CatalogQueries.Modules(types)).Append(CatalogQueries.ModuleReferences(types));
         }
 
         await using var connection = new SqlConnection(connectionString);
@@ -57,6 +57,13 @@ public sealed class SqlCatalogReader : ICatalogReader
                 GetNullableString(r, 3),
                 r.IsDBNull(5) ? null : new ObjectName(r.GetString(4), r.GetString(5)),
                 r.GetBoolean(6)), cancellationToken).ConfigureAwait(false);
+
+            await reader.NextResultAsync(cancellationToken).ConfigureAwait(false);
+            var references = (await ReadRowsAsync(reader, r => (
+                Module: new ObjectName(r.GetString(0), r.GetString(1)),
+                Referenced: new ObjectName(r.GetString(2), r.GetString(3))), cancellationToken).ConfigureAwait(false))
+                .ToLookup(x => x.Module, x => x.Referenced);
+            modules = [.. modules.Select(m => m with { References = [.. references[m.Name]] })];
         }
 
         return new DatabaseModel(info, tables, modules);

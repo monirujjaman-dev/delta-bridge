@@ -2,7 +2,7 @@
 
 A fast, lightweight SQL Server compare and sync tool for Windows. It compares schemas (tables, columns, keys, indexes, views, procedures, functions and triggers), and will compare and move data between databases.
 
-> **Status:** early MVP. Schema compare works in the desktop app and the command line. Sync scripts, data compare and data transfer are next (see [Roadmap](#roadmap)).
+> **Status:** early MVP. Schema compare and sync scripts work in the desktop app and the command line. Data transfer and data compare are next (see [Roadmap](#roadmap)).
 
 ## Why it is fast
 
@@ -16,6 +16,7 @@ A fast, lightweight SQL Server compare and sync tool for Windows. It compares sc
 - Source is the desired state; target is what would change. Nothing is selected for sync by default.
 - Every change carries a risk level: `None`, `Rebuild`, `MayFail` (for example NULL → NOT NULL) or `DataLoss` (dropped column, narrowed type, dropped table).
 - Connections are tagged DEV, TEST or PROD. Production is marked in red everywhere.
+- Sync scripts run in one transaction and roll back at the first error. Before deploying, pre-flight checks count the rows each risky change affects, every data-loss change must be acknowledged, and a PROD target needs its database name typed out.
 - Saved passwords are encrypted with Windows DPAPI for the current user.
 
 ## Requirements
@@ -52,6 +53,22 @@ deltabridge compare --source "Server=dev01;Database=SalesDB;Integrated Security=
 
 Exit codes: `0` identical, `1` differences found, `2` could not compare. Use exit code 1 to fail a pipeline on schema drift.
 
+```bash
+deltabridge script -s "Server=dev01;Database=SalesDB;Integrated Security=true" -t "Server=prod02;Database=SalesDB;Integrated Security=true" --preflight -o SalesDB_sync.sql
+```
+
+`script` writes a sync script for every difference (to standard output without `-o`) and lists pre-flight warnings on standard error.
+
+| Option | Meaning |
+|---|---|
+| `-o`, `--output` | Write the script to a file |
+| `--no-drops` | Leave objects that exist only in the target alone |
+| `--preflight` | Count the rows each risky change affects (read-only) |
+| `--apply` | Run the script against the target in one transaction |
+| `--confirm-database` | Required with `--apply`: the target database's name, typed out |
+
+Exit codes: `0` script written (or deployed), `2` error, blockers in the script, or a failed deploy (rolled back).
+
 ## Tests
 
 ```bash
@@ -68,7 +85,7 @@ dotnet test --project tests/DeltaBridge.IntegrationTests
 
 | Project | Purpose |
 |---|---|
-| `src/DeltaBridge.Core` | Engine: catalog reader, schema model, comparer, T-SQL normalizer, object scripter, connections. No UI code. |
+| `src/DeltaBridge.Core` | Engine: catalog reader, schema model, comparer, T-SQL normalizer, object scripter, sync script generator and deployer, connections. No UI code. |
 | `src/DeltaBridge.App` | WPF desktop app (MVVM with CommunityToolkit.Mvvm). |
 | `src/DeltaBridge.Cli` | `deltabridge` command-line tool for scripts and CI. |
 | `tests/DeltaBridge.Core.Tests` | Fast unit tests against in-memory models. |
@@ -80,7 +97,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 1. ✅ Project setup, catalog reader, schema model
 2. ✅ Schema compare: tables, columns, keys, indexes, checks, views, procedures, functions, triggers (app and CLI)
-3. Sync script generator: dependency ordering, table rebuilds, pre-flight checks, deploy with typed confirmation for PROD
+3. ✅ Sync script generator: dependency ordering, table rebuilds, pre-flight checks, deploy with typed confirmation for PROD
 4. Data transfer: streaming `SqlBulkCopy`, parallel tables, live progress
 5. Data compare and sync: chunked checksums by primary key, `MERGE` from staging tables
 6. Saved projects, connection manager, installer

@@ -117,6 +117,24 @@ internal static class CatalogQueries
             """;
     }
 
+    /// <summary>
+    /// Which objects each module refers to. Only references SQL Server could resolve are listed
+    /// (<c>referenced_id</c> is set), which covers everything that must exist before a module is created.
+    /// </summary>
+    public static string ModuleReferences(ObjectTypeFilter types)
+    {
+        var codes = ModuleTypeCodes(types);
+        return $"""
+            SELECT DISTINCT SCHEMA_NAME(o.schema_id), o.name, SCHEMA_NAME(r.schema_id), r.name
+            FROM sys.sql_expression_dependencies AS d
+            JOIN sys.objects AS o ON o.object_id = d.referencing_id
+            JOIN sys.objects AS r ON r.object_id = d.referenced_id
+            WHERE d.referencing_class = 1 AND d.referenced_class = 1 AND d.referencing_id <> d.referenced_id
+              AND o.is_ms_shipped = 0 AND o.type IN ({string.Join(", ", codes.Select(c => $"'{c}'"))});
+
+            """;
+    }
+
     /// <summary>The <c>sys.objects.type</c> codes for the requested module types.</summary>
     public static IReadOnlyList<string> ModuleTypeCodes(ObjectTypeFilter types)
     {

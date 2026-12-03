@@ -18,12 +18,15 @@ public class SchemaCompareTests(SqlServerFixture sql)
 
         Assert.True(model.Info.IsSupported);
         Assert.Equal("Source", model.Info.DatabaseName);
-        Assert.Equal(["dbo.Customer", "dbo.LoyaltyTier", "dbo.Orders", "dbo.Product"], model.Tables.Select(t => t.Name.ToString()).Order());
+        Assert.Equal(["dbo.Customer", "dbo.LoyaltyTier", "dbo.Orders", "dbo.Product", "dbo.Supplier", "dbo.SupplierContact"], model.Tables.Select(t => t.Name.ToString()).Order());
         Assert.Equal(2, model.Modules.Count(m => m.Type == SchemaObjectType.View));
         Assert.Equal(2, model.Modules.Count(m => m.Type == SchemaObjectType.StoredProcedure));
         Assert.Single(model.Modules, m => m.Type == SchemaObjectType.Function);
-        var trigger = Assert.Single(model.Modules, m => m.Type == SchemaObjectType.Trigger);
-        Assert.Equal("dbo.Orders", trigger.Parent?.ToString());
+        Assert.Equal(2, model.Modules.Count(m => m.Type == SchemaObjectType.Trigger));
+        Assert.Equal("dbo.Orders", model.Modules.Single(m => m.Name.Name == "trg_Orders_Audit").Parent?.ToString());
+
+        var view = model.Modules.Single(m => m.Name.Name == "vw_CustomerOrders");
+        Assert.Equal(["dbo.Customer", "dbo.Orders"], view.References.Select(r => r.ToString()).Order());
 
         var customer = model.Tables.Single(t => t.Name.Name == "Customer");
         var id = customer.Columns.Single(c => c.Name == "CustomerId");
@@ -69,6 +72,9 @@ public class SchemaCompareTests(SqlServerFixture sql)
         Assert.Equal(DiffStatus.OnlyInTarget, status["dbo.usp_LegacyExport"]);
         Assert.Equal(DiffStatus.Equal, status["dbo.fn_OrderTotal"]);
         Assert.Equal(DiffStatus.Equal, status["dbo.trg_Orders_Audit"]);
+        Assert.Equal(DiffStatus.Different, status["dbo.Supplier"]); // identity added
+        Assert.Equal(DiffStatus.Equal, status["dbo.SupplierContact"]);
+        Assert.Equal(DiffStatus.Equal, status["dbo.trg_Supplier_Touch"]);
 
         var customer = result.Objects.Single(o => o.Name.Name == "Customer");
         Assert.Contains(customer.Changes, c => c.Element == "Email" && c.Risk == ChangeRisk.None);         // widened
@@ -91,7 +97,7 @@ public class SchemaCompareTests(SqlServerFixture sql)
 
         Assert.Empty(model.Tables);
         Assert.All(model.Modules, m => Assert.True(m.Type is SchemaObjectType.View or SchemaObjectType.Trigger));
-        Assert.Equal(3, model.Modules.Count);
+        Assert.Equal(4, model.Modules.Count);
     }
 
     [Fact]

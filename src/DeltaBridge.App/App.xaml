@@ -21,6 +21,9 @@
       <DataTemplate DataType="{x:Type vm:SchemaCompareViewModel}">
         <views:SchemaCompareView />
       </DataTemplate>
+      <DataTemplate DataType="{x:Type vm:SyncScriptViewModel}">
+        <views:SyncScriptView />
+      </DataTemplate>
       <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}">
         <views:PlaceholderView />
       </DataTemplate>
