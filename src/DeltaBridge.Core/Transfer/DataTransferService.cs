@@ -357,7 +357,7 @@ public sealed class DataTransferService(ICatalogReader reader)
     // -------------------------------------------------------------------- helpers
 
     /// <summary>Row counts for every user table, from partition metadata: instant, and exact enough for progress.</summary>
-    private static async Task<Dictionary<ObjectName, long>> EstimateRowsAsync(string connectionString, CancellationToken ct)
+    internal static async Task<Dictionary<ObjectName, long>> EstimateRowsAsync(string connectionString, CancellationToken ct)
     {
         const string sql = """
             SELECT SCHEMA_NAME(t.schema_id), t.name, SUM(p.rows)
@@ -379,13 +379,13 @@ public sealed class DataTransferService(ICatalogReader reader)
         return counts;
     }
 
-    private static async Task ExecuteAsync(SqlConnection connection, SqlTransaction? transaction, string sql, CancellationToken ct)
+    internal static async Task ExecuteAsync(SqlConnection connection, SqlTransaction? transaction, string sql, CancellationToken ct)
     {
         await using var command = new SqlCommand(sql, connection, transaction) { CommandTimeout = 0 };
         await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
-    private static async Task RollBackAsync(SqlTransaction transaction)
+    internal static async Task RollBackAsync(SqlTransaction transaction)
     {
         try
         {
@@ -397,6 +397,6 @@ public sealed class DataTransferService(ICatalogReader reader)
         }
     }
 
-    private static string Plural(int count, string one, string? many = null) =>
+    internal static string Plural(int count, string one, string? many = null) =>
         string.Create(CultureInfo.CurrentCulture, $"{count:N0} {(count == 1 ? one : many ?? one + "s")}");
 }

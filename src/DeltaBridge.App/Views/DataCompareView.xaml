@@ -1,0 +1,408 @@
+<UserControl x:Class="DeltaBridge.App.Views.DataCompareView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:DeltaBridge.App.ViewModels"
+             xmlns:dc="clr-namespace:DeltaBridge.Core.DataCompare;assembly=DeltaBridge.Core"
+             xmlns:conn="clr-namespace:DeltaBridge.Core.Connections;assembly=DeltaBridge.Core"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:DataCompareViewModel}">
+  <UserControl.InputBindings>
+    <KeyBinding Key="F5" Command="{Binding CompareCommand}" />
+  </UserControl.InputBindings>
+
+  <UserControl.Resources>
+    <Style x:Key="Num" TargetType="TextBlock" BasedOn="{StaticResource Text.Mono}">
+      <Setter Property="TextAlignment" Value="Right" />
+      <Setter Property="Margin" Value="0,0,12,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="Head" TargetType="TextBlock" BasedOn="{StaticResource Text.Overline}">
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="HeadNum" TargetType="TextBlock" BasedOn="{StaticResource Head}">
+      <Setter Property="TextAlignment" Value="Right" />
+      <Setter Property="Margin" Value="0,0,12,0" />
+    </Style>
+
+    <!-- Underlined tabs, as on the prototype. -->
+    <Style x:Key="TabItem" TargetType="ListBoxItem">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Margin" Value="0,0,20,0" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Line" BorderThickness="0,0,0,2" BorderBrush="Transparent" Padding="2,9" Background="Transparent">
+              <TextBlock x:Name="Label" Text="{Binding Label}" Foreground="{StaticResource Brush.TextMuted}" FontWeight="Medium" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Line" Property="BorderBrush" Value="{StaticResource Brush.Accent}" />
+                <Setter TargetName="Label" Property="Foreground" Value="{StaticResource Brush.Text}" />
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Label" Property="Foreground" Value="{StaticResource Brush.Text}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" MinHeight="120" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="28" />
+    </Grid.RowDefinitions>
+
+    <!-- ===== Header: source → target, mode, compare ===== -->
+    <Border Background="{StaticResource Brush.SurfaceSunken}" BorderBrush="#1A2028" BorderThickness="0,0,0,1" Padding="20,12">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Command="{Binding CancelCommand}" Content="Cancel" Margin="0,0,8,0"
+                  Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+          <Button Command="{Binding CompareCommand}" ToolTip="Compare the rows of every table (F5)">
+            <StackPanel Orientation="Horizontal">
+              <Path Data="{StaticResource Icon.Refresh}" Stroke="{StaticResource Brush.Text}" StrokeThickness="2" Width="13" Height="13"
+                    Stretch="Uniform" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,8,0" />
+              <TextBlock Text="Compare" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <WrapPanel VerticalAlignment="Center">
+          <Border CornerRadius="8" Background="{StaticResource Brush.Surface}" BorderBrush="#24303D" BorderThickness="1" Padding="10,6" Margin="0,0,0,4">
+            <StackPanel Orientation="Horizontal">
+              <ContentPresenter Content="{Binding Home.Source.Environment}" Margin="0,0,8,0" />
+              <TextBlock Style="{StaticResource Text.Mono}" VerticalAlignment="Center">
+                <Run Text="{Binding Home.Source.Server, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Home.Source.Database, Mode=OneWay}" />
+              </TextBlock>
+            </StackPanel>
+          </Border>
+          <Path Data="{StaticResource Icon.Arrow}" Stroke="{StaticResource Brush.TextMuted}" StrokeThickness="2" Width="16" Height="16"
+                Stretch="Uniform" Margin="10,0" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" />
+          <Border CornerRadius="8" Background="{StaticResource Brush.Surface}" BorderThickness="1" Padding="10,6" Margin="0,0,20,4">
+            <Border.Style>
+              <Style TargetType="Border">
+                <Setter Property="BorderBrush" Value="#24303D" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Home.Target.Environment}" Value="{x:Static conn:EnvironmentTag.Prod}">
+                    <Setter Property="BorderBrush" Value="#6E1F23" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Border.Style>
+            <StackPanel Orientation="Horizontal">
+              <ContentPresenter Content="{Binding Home.Target.Environment}" Margin="0,0,8,0" />
+              <TextBlock Style="{StaticResource Text.Mono}" VerticalAlignment="Center">
+                <Run Text="{Binding Home.Target.Server, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Home.Target.Database, Mode=OneWay}" />
+              </TextBlock>
+            </StackPanel>
+          </Border>
+
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,4" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
+            <RadioButton Style="{StaticResource Chip.Radio}" Content="Fast (chunk checksums)" GroupName="Mode"
+                         IsChecked="{Binding IsExact, Converter={StaticResource InverseBool}}"
+                         ToolTip="Compare per-chunk checksums first and read only chunks that differ." />
+            <RadioButton Style="{StaticResource Chip.Radio}" Content="Exact (SHA-256)" GroupName="Mode" IsChecked="{Binding IsExact}"
+                         ToolTip="Hash every row on both sides and compare them all." />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,4">
+            <TextBlock Text="Ignore columns" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBox Text="{Binding IgnoredColumns, UpdateSourceTrigger=PropertyChanged}" Width="200" FontFamily="{StaticResource Font.Mono}"
+                     ToolTip="Column names left out in every table, separated by commas, e.g. ModifiedAt, RowVer"
+                     AutomationProperties.Name="Columns to ignore" />
+          </StackPanel>
+        </WrapPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- ===== Before the first compare ===== -->
+    <Border Grid.Row="1" Grid.RowSpan="2" Style="{StaticResource Card}" Margin="16" Padding="24" VerticalAlignment="Top" HorizontalAlignment="Left" MaxWidth="640"
+            Visibility="{Binding HasResult, Converter={StaticResource InverseBoolToVisibility}}">
+      <StackPanel>
+        <TextBlock Text="Data compare" Style="{StaticResource Text.PageTitle}" FontSize="20" />
+        <TextBlock TextWrapping="Wrap" Style="{StaticResource Text.Muted}" Margin="0,8,0,16"
+                   Text="Compare the rows of every table that is in both databases, matched by primary key. Each server hashes its own rows, so only hashes travel. Then sync the differences, or save them as a script." />
+        <Button Command="{Binding CompareCommand}" Content="Compare" Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" />
+      </StackPanel>
+    </Border>
+
+    <!-- ===== Tables ===== -->
+    <DockPanel Grid.Row="1" MaxHeight="300" Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+      <Grid DockPanel.Dock="Top" Margin="20,8,20,4">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="30" />
+          <ColumnDefinition Width="*" MinWidth="200" />
+          <ColumnDefinition Width="100" />
+          <ColumnDefinition Width="100" />
+          <ColumnDefinition Width="100" />
+          <ColumnDefinition Width="100" />
+          <ColumnDefinition Width="100" />
+          <ColumnDefinition Width="100" />
+          <ColumnDefinition Width="150" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="1" Text="TABLE" Style="{StaticResource Head}" />
+        <TextBlock Grid.Column="2" Text="SOURCE" Style="{StaticResource HeadNum}" />
+        <TextBlock Grid.Column="3" Text="TARGET" Style="{StaticResource HeadNum}" />
+        <TextBlock Grid.Column="4" Text="IDENTICAL" Style="{StaticResource HeadNum}" />
+        <TextBlock Grid.Column="5" Text="DIFFERENT" Style="{StaticResource HeadNum}" />
+        <TextBlock Grid.Column="6" Text="SOURCE ONLY" Style="{StaticResource HeadNum}" />
+        <TextBlock Grid.Column="7" Text="TARGET ONLY" Style="{StaticResource HeadNum}" />
+        <TextBlock Grid.Column="8" Text="STATUS" Style="{StaticResource Head}" />
+      </Grid>
+      <ListBox ItemsSource="{Binding Tables}" SelectedItem="{Binding SelectedTable}" Background="Transparent" BorderThickness="0,1,0,1" BorderBrush="#1A2028"
+               Padding="12,0" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Tables" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+        <ListBox.ItemTemplate>
+          <DataTemplate DataType="{x:Type vm:DataTableItem}">
+            <Grid Height="28" ToolTip="{Binding Detail}">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="30" />
+                <ColumnDefinition Width="*" MinWidth="200" />
+                <ColumnDefinition Width="100" />
+                <ColumnDefinition Width="100" />
+                <ColumnDefinition Width="100" />
+                <ColumnDefinition Width="100" />
+                <ColumnDefinition Width="100" />
+                <ColumnDefinition Width="100" />
+                <ColumnDefinition Width="150" />
+              </Grid.ColumnDefinitions>
+              <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanSync}" VerticalAlignment="Center" MinWidth="0"
+                        AutomationProperties.Name="{Binding DisplayName, StringFormat=Sync {0}}" />
+              <TextBlock Grid.Column="1" Text="{Binding DisplayName}" Style="{StaticResource Text.Mono}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="2" Text="{Binding SourceRows}" Style="{StaticResource Num}" />
+              <TextBlock Grid.Column="3" Text="{Binding TargetRows}" Style="{StaticResource Num}" />
+              <TextBlock Grid.Column="4" Text="{Binding Identical}" Style="{StaticResource Num}" Foreground="{StaticResource Brush.TextMuted}" />
+              <TextBlock Grid.Column="5" Text="{Binding Different}" Style="{StaticResource Num}" Foreground="{StaticResource Brush.Diff}" />
+              <TextBlock Grid.Column="6" Text="{Binding SourceOnly}" Style="{StaticResource Num}" Foreground="{StaticResource Brush.Source}" />
+              <TextBlock Grid.Column="7" Text="{Binding TargetOnly}" Style="{StaticResource Num}" Foreground="{StaticResource Brush.Target}" />
+              <Border Grid.Column="8" CornerRadius="11" Padding="9,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <Border.Style>
+                  <Style TargetType="Border">
+                    <Setter Property="Background" Value="{StaticResource Brush.Surface}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding State}" Value="{x:Static dc:DataTableState.Identical}">
+                        <Setter Property="Background" Value="{StaticResource Brush.OkBg}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding State}" Value="{x:Static dc:DataTableState.Different}">
+                        <Setter Property="Background" Value="{StaticResource Brush.DiffBg}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding State}" Value="{x:Static dc:DataTableState.Skipped}">
+                        <Setter Property="Background" Value="{StaticResource Brush.TargetBg}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding State}" Value="{x:Static dc:DataTableState.Failed}">
+                        <Setter Property="Background" Value="{StaticResource Brush.TargetBg}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding State}" Value="{x:Static dc:DataTableState.Identical}">
+                          <Setter Property="Foreground" Value="{StaticResource Brush.Ok}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State}" Value="{x:Static dc:DataTableState.Different}">
+                          <Setter Property="Foreground" Value="{StaticResource Brush.Diff}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State}" Value="{x:Static dc:DataTableState.Comparing}">
+                          <Setter Property="Foreground" Value="{StaticResource Brush.Source}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State}" Value="{x:Static dc:DataTableState.Skipped}">
+                          <Setter Property="Foreground" Value="{StaticResource Brush.Target}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State}" Value="{x:Static dc:DataTableState.Failed}">
+                          <Setter Property="Foreground" Value="{StaticResource Brush.Target}" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+              </Border>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </DockPanel>
+
+    <!-- ===== Row differences of the selected table ===== -->
+    <DockPanel Grid.Row="2" Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+      <Border DockPanel.Dock="Top" BorderBrush="#1A2028" BorderThickness="0,0,0,1" Padding="20,2,20,0">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Text="{Binding KeyText}" Style="{StaticResource Text.Muted}" FontSize="12" VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis" MaxWidth="560" ToolTip="{Binding KeyText}" />
+          <TextBlock DockPanel.Dock="Left" Text="{Binding SelectedTable.DisplayName}" Style="{StaticResource Text.Mono}" FontSize="14" FontWeight="Medium"
+                     VerticalAlignment="Center" Margin="0,0,24,0" />
+          <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}" ItemContainerStyle="{StaticResource TabItem}"
+                   Background="Transparent" BorderThickness="0" AutomationProperties.Name="Row categories">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <TextBlock DockPanel.Dock="Bottom" Text="{Binding RowsText}" Style="{StaticResource Text.Muted}" Margin="20,8" TextWrapping="Wrap" />
+
+      <Grid>
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="20,6,20,6">
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
+              <Border Width="34" />
+              <ItemsControl ItemsSource="{Binding Columns}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}" Style="{StaticResource Head}" Width="170" Margin="0,0,12,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" VirtualizingPanel.IsVirtualizing="True">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:DataRowItem}">
+                  <Border BorderBrush="#1A2028" BorderThickness="0,1,0,0" Padding="0,6">
+                    <StackPanel Orientation="Horizontal">
+                      <Border Width="20" Height="20" CornerRadius="4" Margin="0,0,14,0" VerticalAlignment="Top">
+                        <Border.Style>
+                          <Style TargetType="Border">
+                            <Setter Property="Background" Value="{StaticResource Brush.DiffBg}" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Category}" Value="{x:Static dc:RowCategory.SourceOnly}">
+                                <Setter Property="Background" Value="{StaticResource Brush.SourceBg}" />
+                              </DataTrigger>
+                              <DataTrigger Binding="{Binding Category}" Value="{x:Static dc:RowCategory.TargetOnly}">
+                                <Setter Property="Background" Value="{StaticResource Brush.TargetBg}" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Glyph}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                              <Setter Property="Foreground" Value="{StaticResource Brush.Diff}" />
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding Category}" Value="{x:Static dc:RowCategory.SourceOnly}">
+                                  <Setter Property="Foreground" Value="{StaticResource Brush.Source}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Category}" Value="{x:Static dc:RowCategory.TargetOnly}">
+                                  <Setter Property="Foreground" Value="{StaticResource Brush.Target}" />
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
+                      </Border>
+                      <ItemsControl ItemsSource="{Binding Cells}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="{x:Type vm:DataCellItem}">
+                            <StackPanel Width="170" Margin="0,0,12,0">
+                              <Border x:Name="Value" CornerRadius="3" Padding="5,1" HorizontalAlignment="Left">
+                                <TextBlock Text="{Binding Value}" Style="{StaticResource Text.Mono}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Value}" />
+                              </Border>
+                              <Border CornerRadius="3" Padding="5,1" Margin="0,2,0,0" HorizontalAlignment="Left" Background="{StaticResource Brush.TargetBg}"
+                                      Visibility="{Binding IsChanged, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{Binding Target}" Style="{StaticResource Text.Mono}" Foreground="#FFC9C4" TextDecorations="Strikethrough"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Target, StringFormat=Target: {0}}" />
+                              </Border>
+                            </StackPanel>
+                            <DataTemplate.Triggers>
+                              <DataTrigger Binding="{Binding IsChanged}" Value="True">
+                                <Setter TargetName="Value" Property="Background" Value="{StaticResource Brush.SourceBg}" />
+                              </DataTrigger>
+                            </DataTemplate.Triggers>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+        <ProgressBar IsIndeterminate="True" Height="3" VerticalAlignment="Top"
+                     Visibility="{Binding IsLoadingRows, Converter={StaticResource BoolToVisibility}}" />
+      </Grid>
+    </DockPanel>
+
+    <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="3" VerticalAlignment="Top"
+                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+
+    <!-- ===== Sync bar ===== -->
+    <Border Grid.Row="3" Background="{StaticResource Brush.SurfaceSunken}" BorderBrush="#1A2028" BorderThickness="0,1,0,0" Padding="20,10"
+            Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="{Binding IsProd, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock VerticalAlignment="Center" Margin="0,0,8,0">
+              <Run Text="Type" /> <Run Text="{Binding TargetDatabase, Mode=OneWay}" FontFamily="{StaticResource Font.Mono}" FontWeight="SemiBold" />
+            </TextBlock>
+            <TextBox Text="{Binding ConfirmText, UpdateSourceTrigger=PropertyChanged}" Width="150" FontFamily="{StaticResource Font.Mono}"
+                     AutomationProperties.Name="Type the target database name to confirm" />
+          </StackPanel>
+          <Button Command="{Binding GenerateScriptCommand}" Content="Generate script" Margin="0,0,8,0"
+                  ToolTip="Save the changes as INSERT, UPDATE and DELETE statements to review or run later" />
+          <Button Command="{Binding SyncCommand}" ToolTip="{Binding SyncHint}">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource Button.Primary}">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsProd}" Value="True">
+                    <Setter Property="Background" Value="#B62324" />
+                    <Setter Property="BorderBrush" Value="#B62324" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+            <TextBlock>
+              <Run Text="Sync" /> <Run Text="{Binding SelectedCount, Mode=OneWay}" /> <Run Text="tables" />
+            </TextBlock>
+          </Button>
+        </StackPanel>
+
+        <WrapPanel VerticalAlignment="Center" IsEnabled="{Binding CanEdit}">
+          <TextBlock Text="{Binding SyncTitle}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,20,0" />
+          <CheckBox IsChecked="{Binding Insert}" Margin="0,0,18,0" VerticalAlignment="Center">
+            <TextBlock><Run Text="Insert missing rows (" /><Run Text="{Binding InsertCount, Mode=OneWay, StringFormat={}{0:N0}}" /><Run Text=")" /></TextBlock>
+          </CheckBox>
+          <CheckBox IsChecked="{Binding Update}" Margin="0,0,18,0" VerticalAlignment="Center">
+            <TextBlock><Run Text="Update different rows (" /><Run Text="{Binding UpdateCount, Mode=OneWay, StringFormat={}{0:N0}}" /><Run Text=")" /></TextBlock>
+          </CheckBox>
+          <CheckBox IsChecked="{Binding Delete}" Margin="0,0,18,0" VerticalAlignment="Center" ToolTip="Removes data from the target">
+            <TextBlock><Run Text="Delete extra rows (" /><Run Text="{Binding DeleteCount, Mode=OneWay, StringFormat={}{0:N0}}" /><Run Text=")" /></TextBlock>
+          </CheckBox>
+          <TextBlock Text="{Binding SyncHint}" Style="{StaticResource Text.Muted}" FontSize="11" VerticalAlignment="Center" />
+        </WrapPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- ===== Status bar ===== -->
+    <Border Grid.Row="4" Background="{StaticResource Brush.SurfaceSunken}" BorderBrush="#1A2028" BorderThickness="0,1,0,0" Padding="16,0">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" FontSize="11" Style="{StaticResource Text.Muted}" VerticalAlignment="Center"
+                   Text="Rows matched by key · F5 compare" />
+        <TextBlock Text="{Binding StatusText}" FontSize="11" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   ToolTip="{Binding StatusText}" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

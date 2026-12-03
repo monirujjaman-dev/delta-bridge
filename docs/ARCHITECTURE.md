@@ -13,6 +13,7 @@
                      │ Scripting→ CREATE / ALTER statements│
                      │ Sync     → script, pre-flight,deploy│
                      │ Transfer → plan, parallel bulk copy │
+                     │ DataCompare → row hashes, data sync │
                      │ Connections → profiles, testing     │
                      └──────────────────┬──────────────────┘
                               Microsoft.Data.SqlClient
@@ -75,7 +76,7 @@ Not handled yet: renames (a rename shows as drop + create), moving data between 
 
 `TransferPlanner` is pure: it matches each source table to the target table of the same name and its columns by name, and says why a table cannot be copied (`TableTransfer.Problem`), for example a NOT NULL target column with no default and no source column. Computed and `rowversion` columns are skipped. Rows are read in the order of the target's clustered key when the source has all its columns, and `SqlBulkCopy.ColumnOrderHints` tells the server so, which avoids a sort.
 
-SqlBulkCopy refuses text from a `SqlDataReader` when the source and target collations have different locales, or when a non-text value goes into a text column. `TransferPlanner.Expression` converts such columns on the source side, to `(N)VARCHAR(MAX) COLLATE <target>`: never to the target's length, so a value that is too long still fails the table instead of being cut.
+SqlBulkCopy refuses text from a `SqlDataReader` when the source and target collations have different locales, or when a non-text value goes into a text column. `TransferPlanner.Expression` converts such columns on the source side (and, since SqlBulkCopy will not turn one SQL type into another, a column whose base type differs, such as money into decimal, to the target's type), to `(N)VARCHAR(MAX) COLLATE <target>`: never to the target's length, so a value that is too long still fails the table instead of being cut.
 
 `DataTransferService.RunAsync`:
 
@@ -87,4 +88,26 @@ Progress comes through `IProgress<TableProgress>` (from `SqlRowsCopied`, every `
 
 The Transfer page uses the Home page's source and target. Nothing is selected by default, and a PROD target needs its database name typed out. A 500 ms timer works out the totals, the rate over the last 5 seconds and the time remaining.
 
-Not yet: pause and resume, column mapping by hand, row filters, verifying with a data compare afterwards, and creating missing target tables as part of a transfer.
+After a run, "Verify with data compare" opens the Data page and compares the copied tables.
+
+Not yet: pause and resume, column mapping by hand, row filters, and creating missing target tables as part of a transfer.
+
+## Data compare
+
+`DataComparePlanner` is pure. For each table in both databases it picks the key (the target's primary key when the source has its columns, otherwise a unique index on NOT NULL columns without a filter) and the compared columns: those in both tables, except computed and `rowversion` columns, identity columns outside the key, geography, geometry and hierarchyid, and columns the user ignores. Tables without a usable key, or missing in the target, are listed with the reason.
+
+`RowHash` writes the T-SQL that hashes rows identically on both servers. Each value becomes canonical text: style 3 for float (all 17 digits), 2 for money, 121 for dates, hex for binary, `~` for NULL, and text prefixed with its byte length so values cannot run together. Text compares exactly, whatever the collation. When a non-text column has different types on the two sides, the source value is converted to the target's type first (`TRY_CONVERT`; a value that does not convert never matches); text on either side means both are compared as text. The row text is `NVARCHAR(4000)` when every value is sure to fit, which is much faster than `NVARCHAR(MAX)`, and `MAX` otherwise.
+
+`DataCompareService.CompareAsync` compares several tables at once. Per table:
+
+1. **Fast mode:** rows are put into chunks by a `CHECKSUM` of the key text's bytes (about 10,000 rows a chunk). Each side returns, per chunk, the row count and the sum of the first 56 bits of every row's SHA-256. A sum, not XOR, so two changes cannot cancel out. Each row is hashed once: SQL Server computes an expression again wherever it is used, and `HASHBYTES` is most of the cost.
+2. Chunks that differ are read row by row: key text, row hash and key values. The hash sits in a `CASE` on the chunk filter, so rows outside it are never hashed. When more than half the chunks differ, the whole table is read. **Exact mode** skips step 1 and reads every row.
+3. The two sides are matched by key text: different hashes are *different*, unmatched keys are *only in source* or *only in target*.
+
+`LoadRowsAsync` shows the values of up to a few hundred rows: the keys go into a `#keys` temp table with `SqlBulkCopy` (`KeyTable`), and the rows are read with a join, so any number of keys works without parameters or IN lists.
+
+`DataSyncService.SyncAsync` applies the differences in one target transaction. Deletes go first, child tables before parents (from the target's foreign keys); then, parents first, each table's source rows to insert or update are streamed into a `#stage` table on the target with `SqlBulkCopy` and applied with one `UPDATE … JOIN` and one `INSERT … WHERE NOT EXISTS` (with `IDENTITY_INSERT` when needed). Triggers on the target fire as usual. `ScriptAsync` writes the same changes as literal statements (`SqlLiteral`) in a `SyncScript`, so the file has the same transaction, guards and database check as a schema sync script, and `SyncDeployer` can run it.
+
+Measured on SQL Server 2022 in Docker with both databases on one 4-core container: 1.2 million identical rows compare in about 9 seconds; with a few dozen scattered differences, about 15 seconds. Hashing (about 7 µs a row in `HASHBYTES`) is the floor; with source and target on separate servers each does half the work.
+
+Not yet: matching rows on columns the user picks, row filters (`WHERE`), comparing views, and comparing text case-insensitively.

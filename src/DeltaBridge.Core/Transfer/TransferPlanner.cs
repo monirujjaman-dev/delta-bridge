@@ -85,14 +85,23 @@ public static class TransferPlanner
     /// values are converted on the source. Never to the target's length: a plain CAST would cut
     /// long values silently, while the bulk copy reports them.
     /// </summary>
-    internal static string? Expression(Column from, Column to)
+    internal static string? Expression(Column from, Column to, string? alias = null)
     {
+        var column = alias is null ? SqlIdentifier.Quote(from.Name) : $"{alias}.{SqlIdentifier.Quote(from.Name)}";
+
+        // SqlBulkCopy reads a SqlDataReader's values as their own SQL type and will not turn, say,
+        // money into decimal. Same-type changes of length or precision it handles, and checks.
+        if (!IsText(to.DataType) && !IsText(from.DataType) && !from.DataType.IsUserDefined && !to.DataType.IsUserDefined &&
+            !string.Equals(from.DataType.Name, to.DataType.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            return $"CONVERT({SqlTypeFormatter.Format(to.DataType)}, {column})";
+        }
+
         if (!IsText(to.DataType) || to.Collation is null)
         {
             return null;
         }
 
-        var column = SqlIdentifier.Quote(from.Name);
         if (!IsText(from.DataType))
         {
             var type = to.DataType.Name.ToLowerInvariant() is "char" or "varchar" or "text" ? "VARCHAR(MAX)" : "NVARCHAR(MAX)";

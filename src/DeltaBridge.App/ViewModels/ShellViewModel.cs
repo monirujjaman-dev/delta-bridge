@@ -9,14 +9,15 @@ public sealed record NavItem(string Label, Geometry Icon, object Page);
 /// <summary>Owns the navigation rail and the page shown next to it.</summary>
 public sealed partial class ShellViewModel : ObservableObject
 {
-    public ShellViewModel(HomeViewModel home, SchemaCompareViewModel schemaCompare, SyncScriptViewModel syncScript, TransferViewModel transfer)
+    public ShellViewModel(HomeViewModel home, SchemaCompareViewModel schemaCompare, SyncScriptViewModel syncScript, DataCompareViewModel dataCompare, TransferViewModel transfer)
     {
         var schemaItem = new NavItem("Schema", Icon("Icon.Schema"), schemaCompare);
+        var dataItem = new NavItem("Data", Icon("Icon.Data"), dataCompare);
         NavItems =
         [
             new NavItem("Home", Icon("Icon.Home"), home),
             schemaItem,
-            new NavItem("Data", Icon("Icon.Data"), new PlaceholderViewModel("Data compare", "Row-level compare matched by primary key, with chunked checksums. Planned for milestone 5.")),
+            dataItem,
             new NavItem("Transfer", Icon("Icon.Transfer"), transfer),
             new NavItem("History", Icon("Icon.History"), new PlaceholderViewModel("History", "Saved comparison projects and past deployments.")),
         ];
@@ -42,6 +43,13 @@ public sealed partial class ShellViewModel : ObservableObject
             {
                 await schemaCompare.RecompareCommand.ExecuteAsync(null);
             }
+        };
+
+        // After a transfer, compare the copied tables.
+        transfer.VerifyRequested += async (_, tables) =>
+        {
+            SelectedNav = dataItem;
+            await dataCompare.RunAsync(tables);
         };
 
         _selectedNav = NavItems[0];

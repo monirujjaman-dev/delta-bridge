@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:DeltaBridge.App.ViewModels"
              xmlns:views="clr-namespace:DeltaBridge.App.Views"
+             xmlns:conv="clr-namespace:DeltaBridge.App.Converters"
              ThemeMode="Dark"
              ShutdownMode="OnMainWindowClose">
   <Application.Resources>
@@ -13,6 +14,8 @@
       </ResourceDictionary.MergedDictionaries>
 
       <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+      <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
+      <conv:InverseBooleanConverter x:Key="InverseBool" />
 
       <!-- Each page view model is shown by its view. -->
       <DataTemplate DataType="{x:Type vm:HomeViewModel}">
@@ -23,6 +26,9 @@
       </DataTemplate>
       <DataTemplate DataType="{x:Type vm:SyncScriptViewModel}">
         <views:SyncScriptView />
+      </DataTemplate>
+      <DataTemplate DataType="{x:Type vm:DataCompareViewModel}">
+        <views:DataCompareView />
       </DataTemplate>
       <DataTemplate DataType="{x:Type vm:TransferViewModel}">
         <views:TransferView />

@@ -97,6 +97,12 @@ public sealed class SyncScript(DatabaseInfo source, DatabaseInfo target, IReadOn
 
     public DateTimeOffset GeneratedAt { get; init; } = DateTimeOffset.UtcNow;
 
+    /// <summary>First line of the file header.</summary>
+    public string Title { get; init; } = "DeltaBridge sync script";
+
+    /// <summary>The middle of <see cref="SuggestedFileName"/>, e.g. <c>sync</c> or <c>data_sync</c>.</summary>
+    public string FileKind { get; init; } = "sync";
+
     public bool IsEmpty => Steps.Count == 0;
 
     public bool HasBlockers => Warnings.Any(w => w.Level == WarningLevel.Blocker);
@@ -105,15 +111,15 @@ public sealed class SyncScript(DatabaseInfo source, DatabaseInfo target, IReadOn
 
     /// <summary>A file name such as <c>SalesDB_sync_2026-12-03.sql</c>.</summary>
     public string SuggestedFileName =>
-        string.Concat(Target.DatabaseName.Split(Path.GetInvalidFileNameChars())) + "_sync_" + GeneratedAt.ToString("yyyy-MM-dd_HHmm", CultureInfo.InvariantCulture) + ".sql";
+        string.Concat(Target.DatabaseName.Split(Path.GetInvalidFileNameChars())) + "_" + FileKind + "_" + GeneratedAt.ToString("yyyy-MM-dd_HHmm", CultureInfo.InvariantCulture) + ".sql";
 
-    public SyncScript WithWarnings(IReadOnlyList<SyncWarning> warnings) => new(Source, Target, Steps, warnings) { GeneratedAt = GeneratedAt };
+    public SyncScript WithWarnings(IReadOnlyList<SyncWarning> warnings) => new(Source, Target, Steps, warnings) { GeneratedAt = GeneratedAt, Title = Title, FileKind = FileKind };
 
     /// <summary>The whole script as one file, with <c>GO</c> separators.</summary>
     public string ToSql()
     {
         var sb = new StringBuilder();
-        sb.AppendLine("/*  DeltaBridge sync script");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"/*  {Title}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"    Source:    {Source.ServerName} · {Source.DatabaseName} ({Source.ProductName})");
         sb.AppendLine(CultureInfo.InvariantCulture, $"    Target:    {Target.ServerName} · {Target.DatabaseName} ({Target.ProductName})");
         sb.AppendLine(CultureInfo.InvariantCulture, $"    Generated: {GeneratedAt:yyyy-MM-dd HH:mm} UTC");

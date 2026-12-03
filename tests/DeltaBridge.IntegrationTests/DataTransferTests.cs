@@ -8,7 +8,7 @@ namespace DeltaBridge.IntegrationTests;
 public class DataTransferTests(SqlServerFixture sql)
 {
     /// <summary>Rows for a database with the Source schema; a gap in Supplier ids checks that identity values are kept.</summary>
-    private const string SourceRows = """
+    internal const string SourceRows = """
         INSERT INTO dbo.LoyaltyTier (LoyaltyTierId, Name, MinSpend) VALUES (0, N'Basic', 0), (1, N'Gold', 1000);
         WITH n AS (SELECT TOP (500) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n FROM sys.all_objects AS a CROSS JOIN sys.all_objects AS b)
         INSERT INTO dbo.Customer (FirstName, LastName, Email, LoyaltyTier) SELECT N'First' + CAST(n AS nvarchar(10)), N'Last', N'user' + CAST(n AS nvarchar(10)) + N'@example.com', n % 2 FROM n;

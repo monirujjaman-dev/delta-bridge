@@ -55,7 +55,7 @@ public sealed partial class TransferViewModel : ObservableObject
     public IReadOnlyList<int> Parallels => ParallelChoices;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsRunning), nameof(CanEditSelection), nameof(HasTables))]
+    [NotifyPropertyChangedFor(nameof(IsRunning), nameof(CanEditSelection), nameof(HasTables), nameof(CanVerify))]
     [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(LoadTablesCommand), nameof(CancelCommand))]
     private TransferPhase _phase;
 
@@ -269,6 +269,14 @@ public sealed partial class TransferViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
     private void Cancel() => _cancellation?.Cancel();
+
+    /// <summary>Raised to compare the rows of the tables the last run copied.</summary>
+    public event EventHandler<IReadOnlyCollection<Core.Model.ObjectName>>? VerifyRequested;
+
+    public bool CanVerify => Phase == TransferPhase.Finished && Tables.Any(t => t.State == TableState.Done);
+
+    [RelayCommand]
+    private void Verify() => VerifyRequested?.Invoke(this, [.. Tables.Where(t => t.State == TableState.Done).Select(t => t.Table.Name)]);
 
     private void UpdateTotals()
     {

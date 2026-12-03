@@ -40,6 +40,9 @@
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Command="{Binding CancelCommand}" Content="Cancel" Margin="0,0,8,0"
                   Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+          <Button Command="{Binding VerifyCommand}" Content="Verify with data compare" Margin="0,0,8,0"
+                  ToolTip="Compare the rows of the tables that were copied"
+                  Visibility="{Binding CanVerify, Converter={StaticResource BoolToVisibility}}" />
           <Button Command="{Binding LoadTablesCommand}" ToolTip="Read the tables of both databases (F5)">
             <StackPanel Orientation="Horizontal">
               <Path Data="{StaticResource Icon.Refresh}" Stroke="{StaticResource Brush.Text}" StrokeThickness="2" Width="13" Height="13"
