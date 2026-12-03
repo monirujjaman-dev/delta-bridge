@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Lets the WPF app compile (not run) on Linux/macOS CI agents. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Product>DeltaBridge</Product>
+    <Company>DeltaBridge</Company>
+    <Version>0.1.0</Version>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

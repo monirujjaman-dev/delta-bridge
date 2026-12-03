@@ -1,0 +1,41 @@
+<Window x:Class="DeltaBridge.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:DeltaBridge.App.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:ShellViewModel}"
+        Title="DeltaBridge"
+        Width="1440" Height="900" MinWidth="1024" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Brush.Background}"
+        FontFamily="{StaticResource Font.Ui}" FontSize="13"
+        Foreground="{StaticResource Brush.Text}">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="76" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
+
+    <!-- Navigation rail -->
+    <Border Background="{StaticResource Brush.SurfaceSunken}" BorderBrush="#1A2028" BorderThickness="0,0,1,0">
+      <DockPanel LastChildFill="False" Margin="0,10">
+        <Path DockPanel.Dock="Top" Data="{StaticResource Icon.Logo}" Stroke="{StaticResource Brush.Brand}" StrokeThickness="2"
+              StrokeLineJoin="Round" Width="24" Height="24" Stretch="Uniform" Margin="0,4,0,14"
+              AutomationProperties.Name="DeltaBridge" />
+        <ListBox DockPanel.Dock="Top" ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
+                 ItemContainerStyle="{StaticResource RailItem}" Background="Transparent" BorderThickness="0"
+                 AutomationProperties.Name="Main navigation"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+        <ListBox DockPanel.Dock="Bottom" ItemContainerStyle="{StaticResource RailItem}" Background="Transparent" BorderThickness="0"
+                 AutomationProperties.Name="Settings navigation"
+                 SelectionChanged="OnSettingsSelected">
+          <ListBoxItem DataContext="{Binding SettingsItem}" Content="{Binding}" />
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <ContentControl Grid.Column="1" Content="{Binding Current}" Focusable="False" />
+  </Grid>
+</Window>

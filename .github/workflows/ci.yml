@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: Build and unit tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Build
+        run: dotnet build DeltaBridge.slnx -c Release
+      - name: Unit tests
+        run: dotnet test --project tests/DeltaBridge.Core.Tests -c Release --no-build
+
+  integration:
+    name: Integration tests (SQL Server 2022 in Docker)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Integration tests
+        run: dotnet test --project tests/DeltaBridge.IntegrationTests -c Release
+        env:
+          DELTABRIDGE_REQUIRE_DOCKER: "1"

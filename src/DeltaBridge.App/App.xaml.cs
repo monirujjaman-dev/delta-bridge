@@ -1,0 +1,51 @@
+using System.Windows;
+using System.Windows.Threading;
+using DeltaBridge.App.Services;
+using DeltaBridge.App.ViewModels;
+using DeltaBridge.Core.Catalog;
+using DeltaBridge.Core.Compare;
+using DeltaBridge.Core.Connections;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace DeltaBridge.App;
+
+public partial class App : Application
+{
+    private readonly IHost _host;
+
+    public App()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddSingleton<ICatalogReader, SqlCatalogReader>();
+        builder.Services.AddSingleton<CompareService>();
+        builder.Services.AddSingleton<ICredentialStore, DpapiCredentialStore>();
+        builder.Services.AddSingleton<HomeViewModel>();
+        builder.Services.AddSingleton<SchemaCompareViewModel>();
+        builder.Services.AddSingleton<ShellViewModel>();
+        builder.Services.AddSingleton<MainWindow>();
+        _host = builder.Build();
+
+        DispatcherUnhandledException += OnUnhandledException;
+    }
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        await _host.StartAsync();
+        _host.Services.GetRequiredService<MainWindow>().Show();
+    }
+
+    protected override async void OnExit(ExitEventArgs e)
+    {
+        await _host.StopAsync(TimeSpan.FromSeconds(5));
+        _host.Dispose();
+        base.OnExit(e);
+    }
+
+    private static void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        MessageBox.Show(e.Exception.Message, "DeltaBridge – unexpected error", MessageBoxButton.OK, MessageBoxImage.Error);
+        e.Handled = true;
+    }
+}

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DeltaBridge.App/DeltaBridge.App.csproj" />
+    <Project Path="src/DeltaBridge.Cli/DeltaBridge.Cli.csproj" />
+    <Project Path="src/DeltaBridge.Core/DeltaBridge.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DeltaBridge.Core.Tests/DeltaBridge.Core.Tests.csproj" />
+    <Project Path="tests/DeltaBridge.IntegrationTests/DeltaBridge.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

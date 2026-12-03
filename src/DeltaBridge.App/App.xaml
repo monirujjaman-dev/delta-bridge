@@ -1,0 +1,29 @@
+<Application x:Class="DeltaBridge.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:DeltaBridge.App.ViewModels"
+             xmlns:views="clr-namespace:DeltaBridge.App.Views"
+             ThemeMode="Dark"
+             ShutdownMode="OnMainWindowClose">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Themes/Tokens.xaml" />
+        <ResourceDictionary Source="Themes/Controls.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+      <!-- Each page view model is shown by its view. -->
+      <DataTemplate DataType="{x:Type vm:HomeViewModel}">
+        <views:HomeView />
+      </DataTemplate>
+      <DataTemplate DataType="{x:Type vm:SchemaCompareViewModel}">
+        <views:SchemaCompareView />
+      </DataTemplate>
+      <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}">
+        <views:PlaceholderView />
+      </DataTemplate>
+    </ResourceDictionary>
+  </Application.Resources>
+</Application>
