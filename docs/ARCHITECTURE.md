@@ -12,6 +12,7 @@
                      │ Compare  → SchemaComparer, risks    │
                      │ Scripting→ CREATE / ALTER statements│
                      │ Sync     → script, pre-flight,deploy│
+                     │ Transfer → plan, parallel bulk copy │
                      │ Connections → profiles, testing     │
                      └──────────────────┬──────────────────┘
                               Microsoft.Data.SqlClient
@@ -69,3 +70,21 @@ Changed modules are scripted with `ALTER` (`SqlText.ToAlter`), which keeps permi
 In the app, Generate sync script opens the review page: the script, the pre-flight checks with row counts, and Deploy. Deploy stays disabled until every data-loss warning is ticked, there are no blockers, and, for a PROD target, the database name is typed out. After a deploy the databases are compared again.
 
 Not handled yet: renames (a rename shows as drop + create), moving data between columns, rollback scripts, backups before deploy, and objects the catalog reader does not read.
+
+## Data transfer
+
+`TransferPlanner` is pure: it matches each source table to the target table of the same name and its columns by name, and says why a table cannot be copied (`TableTransfer.Problem`), for example a NOT NULL target column with no default and no source column. Computed and `rowversion` columns are skipped. Rows are read in the order of the target's clustered key when the source has all its columns, and `SqlBulkCopy.ColumnOrderHints` tells the server so, which avoids a sort.
+
+SqlBulkCopy refuses text from a `SqlDataReader` when the source and target collations have different locales, or when a non-text value goes into a text column. `TransferPlanner.Expression` converts such columns on the source side, to `(N)VARCHAR(MAX) COLLATE <target>`: never to the target's length, so a value that is too long still fails the table instead of being cut.
+
+`DataTransferService.RunAsync`:
+
+1. Reads the target schema and switches off what would make load order matter: enabled foreign keys and checks on copied tables are set to `NOCHECK`. When rows are replaced, foreign keys that point at a copied table are dropped instead, because SQL Server refuses to `TRUNCATE` a table that a key points at, even a disabled one; `DELETE` would work but is slow and fully logged.
+2. Copies tables with `Parallel.ForEachAsync`, biggest first. Each table gets its own connection and transaction: `TRUNCATE` (when replacing), disable non-unique nonclustered indexes for large loads, stream the source reader into `SqlBulkCopy` (`EnableStreaming`, `KeepIdentity`, `KeepNulls`, `TableLock`), rebuild the indexes, commit. A failure rolls back that table only. Triggers do not fire.
+3. In `finally`, even after a cancel, adds the dropped keys back and switches the others on `WITH CHECK`. If loaded rows break one, it is switched on `WITH NOCHECK` instead and logged: it guards new rows, but SQL Server marks it not trusted.
+
+Progress comes through `IProgress<TableProgress>` (from `SqlRowsCopied`, every `ProgressEvery` rows) and `IProgress<TransferLogEntry>`. Row totals are estimates from `sys.partitions`, which is instant.
+
+The Transfer page uses the Home page's source and target. Nothing is selected by default, and a PROD target needs its database name typed out. A 500 ms timer works out the totals, the rate over the last 5 seconds and the time remaining.
+
+Not yet: pause and resume, column mapping by hand, row filters, verifying with a data compare afterwards, and creating missing target tables as part of a transfer.

@@ -10,7 +10,7 @@ namespace DeltaBridge.IntegrationTests;
 /// </summary>
 public class SyncScriptTests(SqlServerFixture sql)
 {
-    private const string TargetRows = """
+    internal const string TargetRows = """
         INSERT INTO dbo.Customer (FirstName, LastName, Email, Discount) VALUES (N'Ada', N'Lovelace', N'ada@example.com', 10.50), (N'Alan', N'Turing', N'alan@example.com', NULL);
         INSERT INTO dbo.Orders (CustomerId, OrderDate, Status, Total, LegacyCode) VALUES (1, '2026-01-05', '1', 120.00, 'A-000001'), (2, '2026-02-11', '2', 75.50, NULL);
         INSERT INTO dbo.Supplier (SupplierId, Name) VALUES (10, N'Northwind'), (20, N'Contoso');

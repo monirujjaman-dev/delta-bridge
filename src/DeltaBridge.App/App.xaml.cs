@@ -6,6 +6,7 @@ using DeltaBridge.Core.Catalog;
 using DeltaBridge.Core.Compare;
 using DeltaBridge.Core.Connections;
 using DeltaBridge.Core.Sync;
+using DeltaBridge.Core.Transfer;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -26,6 +27,8 @@ public partial class App : Application
         builder.Services.AddSingleton<PreflightChecker>();
         builder.Services.AddSingleton<SyncDeployer>();
         builder.Services.AddSingleton<SyncScriptViewModel>();
+        builder.Services.AddSingleton<DataTransferService>();
+        builder.Services.AddSingleton<TransferViewModel>();
         builder.Services.AddSingleton<ShellViewModel>();
         builder.Services.AddSingleton<MainWindow>();
         _host = builder.Build();

@@ -9,7 +9,7 @@ public sealed record NavItem(string Label, Geometry Icon, object Page);
 /// <summary>Owns the navigation rail and the page shown next to it.</summary>
 public sealed partial class ShellViewModel : ObservableObject
 {
-    public ShellViewModel(HomeViewModel home, SchemaCompareViewModel schemaCompare, SyncScriptViewModel syncScript)
+    public ShellViewModel(HomeViewModel home, SchemaCompareViewModel schemaCompare, SyncScriptViewModel syncScript, TransferViewModel transfer)
     {
         var schemaItem = new NavItem("Schema", Icon("Icon.Schema"), schemaCompare);
         NavItems =
@@ -17,7 +17,7 @@ public sealed partial class ShellViewModel : ObservableObject
             new NavItem("Home", Icon("Icon.Home"), home),
             schemaItem,
             new NavItem("Data", Icon("Icon.Data"), new PlaceholderViewModel("Data compare", "Row-level compare matched by primary key, with chunked checksums. Planned for milestone 5.")),
-            new NavItem("Transfer", Icon("Icon.Transfer"), new PlaceholderViewModel("Data transfer", "Parallel bulk copy between servers with live progress. Planned for milestone 4.")),
+            new NavItem("Transfer", Icon("Icon.Transfer"), transfer),
             new NavItem("History", Icon("Icon.History"), new PlaceholderViewModel("History", "Saved comparison projects and past deployments.")),
         ];
         SettingsItem = new NavItem("Settings", Icon("Icon.Settings"), new PlaceholderViewModel("Settings", "Comparison defaults, themes and keyboard shortcuts."));

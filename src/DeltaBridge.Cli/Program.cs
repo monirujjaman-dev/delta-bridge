@@ -41,7 +41,7 @@ var output = new Option<string?>("--output", "-o") { Description = "Write the sc
 var noDrops = new Option<bool>("--no-drops") { Description = "Leave objects that exist only in the target alone." };
 var preflight = new Option<bool>("--preflight") { Description = "Count the rows each risky change affects (read-only queries against the target)." };
 var apply = new Option<bool>("--apply") { Description = "Run the script against the target, in one transaction. Requires --confirm-database." };
-var confirmDatabase = new Option<string?>("--confirm-database") { Description = "Name of the target database, typed out to confirm --apply." };
+var confirmDatabase = new Option<string?>("--confirm-database") { Description = "Name of the target database, typed out to confirm a change to it." };
 
 var script = new Command("script", "Generate a script that makes the target schema match the source, and optionally run it.")
 {
@@ -62,5 +62,33 @@ script.SetAction((parseResult, cancellationToken) => ScriptCommand.RunAsync(
     Console.Error,
     cancellationToken));
 
-var root = new RootCommand("DeltaBridge: compare and sync SQL Server schemas and data.") { compare, script };
+var tables = new Option<string[]>("--tables")
+{
+    Description = "Tables to copy, e.g. dbo.Orders,Customer. Default: every table in both databases.",
+    AllowMultipleArgumentsPerToken = true,
+    DefaultValueFactory = _ => [],
+};
+var append = new Option<bool>("--append") { Description = "Keep the target's rows and add the source rows. Default: replace them." };
+var parallel = new Option<int>("--parallel") { Description = "Tables copied at the same time.", DefaultValueFactory = _ => 4 };
+var batchSize = new Option<int>("--batch-size") { Description = "Rows per round trip.", DefaultValueFactory = _ => 50_000 };
+
+var transfer = new Command("transfer", "Copy table data from the source to the target with parallel bulk copy.")
+{
+    source, target, confirmDatabase, tables, append, parallel, batchSize,
+};
+
+transfer.SetAction((parseResult, cancellationToken) => TransferCommand.RunAsync(
+    new TransferCommand.Settings(
+        parseResult.GetValue(source)!,
+        parseResult.GetValue(target)!,
+        parseResult.GetValue(confirmDatabase),
+        parseResult.GetValue(tables) ?? [],
+        parseResult.GetValue(append),
+        parseResult.GetValue(parallel),
+        parseResult.GetValue(batchSize)),
+    Console.Out,
+    Console.Error,
+    cancellationToken));
+
+var root = new RootCommand("DeltaBridge: compare and sync SQL Server schemas and data.") { compare, script, transfer };
 return await root.Parse(args).InvokeAsync();

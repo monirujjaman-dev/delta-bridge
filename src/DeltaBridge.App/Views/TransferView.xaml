@@ -1,0 +1,360 @@
+<UserControl x:Class="DeltaBridge.App.Views.TransferView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:DeltaBridge.App.ViewModels"
+             xmlns:xfer="clr-namespace:DeltaBridge.Core.Transfer;assembly=DeltaBridge.Core"
+             xmlns:conn="clr-namespace:DeltaBridge.Core.Connections;assembly=DeltaBridge.Core"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:TransferViewModel}">
+  <UserControl.InputBindings>
+    <KeyBinding Key="F5" Command="{Binding LoadTablesCommand}" />
+  </UserControl.InputBindings>
+
+  <UserControl.Resources>
+    <Style x:Key="Stat" TargetType="StackPanel">
+      <Setter Property="Margin" Value="0,0,28,0" />
+    </Style>
+    <Style x:Key="StatValue" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
+      <Setter Property="FontSize" Value="18" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style x:Key="ColumnHead" TargetType="TextBlock" BasedOn="{StaticResource Text.Overline}" />
+    <Style x:Key="Fact" TargetType="DockPanel">
+      <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+  </UserControl.Resources>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="28" />
+    </Grid.RowDefinitions>
+
+    <!-- ===== Header: source → target, actions ===== -->
+    <Border Background="{StaticResource Brush.SurfaceSunken}" BorderBrush="#1A2028" BorderThickness="0,0,0,1" Padding="20,12">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Command="{Binding CancelCommand}" Content="Cancel" Margin="0,0,8,0"
+                  Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+          <Button Command="{Binding LoadTablesCommand}" ToolTip="Read the tables of both databases (F5)">
+            <StackPanel Orientation="Horizontal">
+              <Path Data="{StaticResource Icon.Refresh}" Stroke="{StaticResource Brush.Text}" StrokeThickness="2" Width="13" Height="13"
+                    Stretch="Uniform" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,8,0" />
+              <TextBlock Text="Load tables" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Border CornerRadius="8" Background="{StaticResource Brush.Surface}" BorderBrush="#24303D" BorderThickness="1" Padding="10,6">
+            <StackPanel Orientation="Horizontal">
+              <ContentPresenter Content="{Binding Home.Source.Environment}" Margin="0,0,8,0" />
+              <TextBlock Style="{StaticResource Text.Mono}" VerticalAlignment="Center">
+                <Run Text="{Binding Home.Source.Server, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Home.Source.Database, Mode=OneWay}" />
+              </TextBlock>
+            </StackPanel>
+          </Border>
+          <Path Data="{StaticResource Icon.Arrow}" Stroke="{StaticResource Brush.TextMuted}" StrokeThickness="2" Width="16" Height="16"
+                Stretch="Uniform" Margin="10,0" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" />
+          <Border CornerRadius="8" Background="{StaticResource Brush.Surface}" BorderThickness="1" Padding="10,6">
+            <Border.Style>
+              <Style TargetType="Border">
+                <Setter Property="BorderBrush" Value="#24303D" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Home.Target.Environment}" Value="{x:Static conn:EnvironmentTag.Prod}">
+                    <Setter Property="BorderBrush" Value="#6E1F23" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Border.Style>
+            <StackPanel Orientation="Horizontal">
+              <ContentPresenter Content="{Binding Home.Target.Environment}" Margin="0,0,8,0" />
+              <TextBlock Style="{StaticResource Text.Mono}" VerticalAlignment="Center">
+                <Run Text="{Binding Home.Target.Server, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Home.Target.Database, Mode=OneWay}" />
+              </TextBlock>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Row="1" Margin="16">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="16" />
+        <ColumnDefinition Width="360" />
+      </Grid.ColumnDefinitions>
+
+      <!-- ===== Before tables are loaded ===== -->
+      <Border Padding="24" VerticalAlignment="Top">
+        <Border.Style>
+          <Style TargetType="Border" BasedOn="{StaticResource Card}">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding HasTables}" Value="True">
+                <Setter Property="Visibility" Value="Collapsed" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </Border.Style>
+        <StackPanel>
+          <TextBlock Text="Data transfer" Style="{StaticResource Text.PageTitle}" FontSize="20" />
+          <TextBlock TextWrapping="Wrap" Style="{StaticResource Text.Muted}" Margin="0,8,0,16"
+                     Text="Copy rows from the source to the target with streamed bulk copy, several tables at once. Tables are matched by name; the target tables must already exist. Pick the source and target on the Home page, then load the tables." />
+          <Button Command="{Binding LoadTablesCommand}" Content="Load tables" Style="{StaticResource Button.Primary}" HorizontalAlignment="Left" />
+        </StackPanel>
+      </Border>
+
+      <!-- ===== Totals and tables ===== -->
+      <DockPanel Visibility="{Binding HasTables, Converter={StaticResource BoolToVisibility}}">
+        <Border DockPanel.Dock="Top" Padding="16,14" Margin="0,0,0,12">
+          <Border.Style>
+            <Style TargetType="Border" BasedOn="{StaticResource Card}">
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Phase}" Value="{x:Static vm:TransferPhase.Ready}">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Border.Style>
+          <StackPanel>
+            <DockPanel Margin="0,0,0,10">
+              <TextBlock DockPanel.Dock="Right" Text="{Binding ResultText}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+              <TextBlock FontSize="26" FontWeight="SemiBold" FontFamily="{StaticResource Font.Display}">
+                <Run Text="{Binding Percent, Mode=OneWay, StringFormat={}{0:0}%}" />
+              </TextBlock>
+            </DockPanel>
+            <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100" Height="6" Margin="0,0,0,12" />
+            <WrapPanel>
+              <StackPanel Style="{StaticResource Stat}">
+                <TextBlock Text="{Binding RowsCopied, StringFormat={}{0:N0}}" Style="{StaticResource StatValue}" />
+                <TextBlock Style="{StaticResource Text.Overline}">
+                  <Run Text="ROWS COPIED OF" /> <Run Text="{Binding SelectedRows, Mode=OneWay, StringFormat={}{0:N0}}" />
+                </TextBlock>
+              </StackPanel>
+              <StackPanel Style="{StaticResource Stat}">
+                <TextBlock Text="{Binding RateText}" Style="{StaticResource StatValue}" />
+                <TextBlock Text="ROWS / SECOND" Style="{StaticResource Text.Overline}" />
+              </StackPanel>
+              <StackPanel Style="{StaticResource Stat}">
+                <TextBlock Text="{Binding ElapsedText}" Style="{StaticResource StatValue}" />
+                <TextBlock Text="ELAPSED" Style="{StaticResource Text.Overline}" />
+              </StackPanel>
+              <StackPanel Style="{StaticResource Stat}">
+                <TextBlock Text="{Binding RemainingText}" Style="{StaticResource StatValue}" />
+                <TextBlock Text="REMAINING" Style="{StaticResource Text.Overline}" />
+              </StackPanel>
+              <StackPanel Style="{StaticResource Stat}">
+                <TextBlock Text="{Binding WorkersText}" Style="{StaticResource StatValue}" />
+                <TextBlock Text="PARALLEL WORKERS" Style="{StaticResource Text.Overline}" />
+              </StackPanel>
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}">
+          <DockPanel>
+            <!-- Selection bar and column heads -->
+            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1" Padding="14,10">
+              <StackPanel>
+                <DockPanel Margin="0,0,0,10" IsEnabled="{Binding CanEditSelection}">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource Button.Link}" Command="{Binding SelectAllCommand}" Content="Select all" Margin="0,0,14,0" />
+                    <Button Style="{StaticResource Button.Link}" Command="{Binding ClearSelectionCommand}" Content="Clear" />
+                  </StackPanel>
+                  <TextBlock Style="{StaticResource Text.Muted}">
+                    <Run Text="{Binding SelectedCount, Mode=OneWay}" /> <Run Text="tables selected · about" /> <Run Text="{Binding SelectedRows, Mode=OneWay, StringFormat={}{0:N0}}" /> <Run Text="rows" />
+                  </TextBlock>
+                </DockPanel>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="28" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="160" />
+                    <ColumnDefinition Width="150" />
+                    <ColumnDefinition Width="80" />
+                    <ColumnDefinition Width="130" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Column="1" Text="TABLE" Style="{StaticResource ColumnHead}" />
+                  <TextBlock Grid.Column="2" Text="PROGRESS" Style="{StaticResource ColumnHead}" />
+                  <TextBlock Grid.Column="3" Text="ROWS" Style="{StaticResource ColumnHead}" TextAlignment="Right" Margin="0,0,12,0" />
+                  <TextBlock Grid.Column="4" Text="ROWS/S" Style="{StaticResource ColumnHead}" TextAlignment="Right" Margin="0,0,12,0" />
+                  <TextBlock Grid.Column="5" Text="STATUS" Style="{StaticResource ColumnHead}" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding Tables}" Focusable="False" Margin="14,6">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type vm:TransferTableItem}">
+                    <Grid Margin="0,5" ToolTip="{Binding Detail}" ToolTipService.IsEnabled="{Binding HasDetail}">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="28" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="160" />
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="80" />
+                        <ColumnDefinition Width="130" />
+                      </Grid.ColumnDefinitions>
+                      <ContentControl IsEnabled="{Binding DataContext.CanEditSelection, RelativeSource={RelativeSource AncestorType=UserControl}}" Focusable="False">
+                        <CheckBox IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanCopy}" VerticalAlignment="Top" Margin="0,1,0,0"
+                                  AutomationProperties.Name="{Binding Name}" />
+                      </ContentControl>
+                      <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Mono}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Text.Muted}" FontSize="11" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"
+                                   Visibility="{Binding HasDetail, Converter={StaticResource BoolToVisibility}}" />
+                      </StackPanel>
+                      <ProgressBar Grid.Column="2" Value="{Binding Percent, Mode=OneWay}" Maximum="100" Height="5" VerticalAlignment="Center" Margin="0,0,12,0" />
+                      <TextBlock Grid.Column="3" Text="{Binding RowsText}" Style="{StaticResource Text.Mono}" TextAlignment="Right" Margin="0,0,12,0" />
+                      <TextBlock Grid.Column="4" Text="{Binding RateText}" Style="{StaticResource Text.Mono}" TextAlignment="Right" Margin="0,0,12,0" />
+                      <TextBlock Grid.Column="5" Text="{Binding StatusText}" ToolTip="{Binding Error}" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding State}" Value="{x:Static xfer:TableState.Copying}">
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Source}" />
+                              </DataTrigger>
+                              <DataTrigger Binding="{Binding State}" Value="{x:Static xfer:TableState.RebuildingIndexes}">
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Diff}" />
+                              </DataTrigger>
+                              <DataTrigger Binding="{Binding State}" Value="{x:Static xfer:TableState.Done}">
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Ok}" />
+                              </DataTrigger>
+                              <DataTrigger Binding="{Binding State}" Value="{x:Static xfer:TableState.Failed}">
+                                <Setter Property="Foreground" Value="{StaticResource Brush.Target}" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </DockPanel>
+
+      <!-- ===== Settings, start, log ===== -->
+      <DockPanel Grid.Column="2">
+        <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="14,12" Margin="0,0,0,12">
+          <StackPanel>
+            <TextBlock Text="SETTINGS" Style="{StaticResource Text.Overline}" Margin="0,0,0,10" />
+            <StackPanel IsEnabled="{Binding CanEditSelection}">
+              <TextBlock Text="Existing target rows" Style="{StaticResource Text.Muted}" Margin="0,0,0,6" />
+              <WrapPanel Margin="0,0,0,8">
+                <RadioButton Style="{StaticResource Chip.Radio}" Content="Replace (truncate first)" IsChecked="{Binding ReplaceExisting}" GroupName="ExistingRows" />
+                <RadioButton Style="{StaticResource Chip.Radio}" Content="Append" GroupName="ExistingRows"
+                             IsChecked="{Binding AppendExisting}" />
+              </WrapPanel>
+              <DockPanel Margin="0,0,0,8">
+                <ComboBox DockPanel.Dock="Right" Width="90" ItemsSource="{Binding Parallels}" SelectedItem="{Binding MaxParallel}"
+                          AutomationProperties.Name="Tables at a time" />
+                <TextBlock Text="Tables at a time" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+              </DockPanel>
+              <DockPanel Margin="0,0,0,12">
+                <TextBox DockPanel.Dock="Right" Width="90" Text="{Binding BatchSize, StringFormat={}{0}}" FontFamily="{StaticResource Font.Mono}"
+                         AutomationProperties.Name="Batch size" />
+                <TextBlock Text="Batch size (rows)" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+              </DockPanel>
+            </StackPanel>
+
+            <DockPanel Style="{StaticResource Fact}">
+              <TextBlock DockPanel.Dock="Right" Text="SqlBulkCopy, streamed" />
+              <TextBlock Text="Method" Style="{StaticResource Text.Muted}" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Fact}">
+              <TextBlock DockPanel.Dock="Right" Text="Kept from source" />
+              <TextBlock Text="Identity values" Style="{StaticResource Text.Muted}" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Fact}">
+              <TextBlock DockPanel.Dock="Right" Text="Off, re-checked after" />
+              <TextBlock Text="Constraints" Style="{StaticResource Text.Muted}" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Fact}">
+              <TextBlock DockPanel.Dock="Right" Text="Not fired" />
+              <TextBlock Text="Triggers" Style="{StaticResource Text.Muted}" />
+            </DockPanel>
+            <DockPanel Style="{StaticResource Fact}">
+              <TextBlock DockPanel.Dock="Right" Text="Rebuilt after large loads" />
+              <TextBlock Text="Indexes" Style="{StaticResource Text.Muted}" />
+            </DockPanel>
+
+            <StackPanel Margin="0,10,0,0" Visibility="{Binding IsProd, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock TextWrapping="Wrap">
+                <Run Text="This changes data in" /> <Run Text="PROD" FontWeight="SemiBold" Foreground="{StaticResource Brush.Target}" /><Run Text=". Type" /> <Run Text="{Binding TargetDatabase, Mode=OneWay}" FontFamily="{StaticResource Font.Mono}" FontWeight="SemiBold" /> <Run Text="to confirm." />
+              </TextBlock>
+              <TextBox Text="{Binding ConfirmText, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}" Margin="0,8,0,0"
+                       AutomationProperties.Name="Type the target database name to confirm" />
+            </StackPanel>
+
+            <Button Command="{Binding StartCommand}" HorizontalAlignment="Stretch" Margin="0,12,0,0">
+              <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource Button.Primary}">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsProd}" Value="True">
+                      <Setter Property="Background" Value="#B62324" />
+                      <Setter Property="BorderBrush" Value="#B62324" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Button.Style>
+              <TextBlock>
+                <Run Text="Copy" /> <Run Text="{Binding SelectedCount, Mode=OneWay}" /> <Run Text="tables" />
+              </TextBlock>
+            </Button>
+            <TextBlock Text="{Binding StartHint}" Style="{StaticResource Text.Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" />
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}" Padding="14,12">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="LOG" Style="{StaticResource Text.Overline}" Margin="0,0,0,8" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <ItemsControl ItemsSource="{Binding Log}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type xfer:TransferLogEntry}">
+                    <DockPanel Margin="0,0,0,6">
+                      <TextBlock DockPanel.Dock="Left" Text="{Binding Time, StringFormat={}{0:HH:mm:ss}}" Style="{StaticResource Text.Mono}"
+                                 Foreground="{StaticResource Brush.TextFaint}" Margin="0,0,10,0" />
+                      <TextBlock x:Name="Text" Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" Foreground="#C9D1D9" />
+                    </DockPanel>
+                    <DataTemplate.Triggers>
+                      <DataTrigger Binding="{Binding Level}" Value="{x:Static xfer:LogLevel.Success}">
+                        <Setter TargetName="Text" Property="Foreground" Value="{StaticResource Brush.Ok}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding Level}" Value="{x:Static xfer:LogLevel.Warning}">
+                        <Setter TargetName="Text" Property="Foreground" Value="{StaticResource Brush.Diff}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding Level}" Value="{x:Static xfer:LogLevel.Error}">
+                        <Setter TargetName="Text" Property="Foreground" Value="{StaticResource Brush.Target}" />
+                      </DataTrigger>
+                    </DataTemplate.Triggers>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </DockPanel>
+    </Grid>
+
+    <ProgressBar Grid.Row="1" IsIndeterminate="True" Height="3" VerticalAlignment="Top"
+                 Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
+
+    <!-- ===== Status bar ===== -->
+    <Border Grid.Row="2" Background="{StaticResource Brush.SurfaceSunken}" BorderBrush="#1A2028" BorderThickness="0,1,0,0" Padding="16,0">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Text="F5 load tables" FontSize="11" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" />
+        <TextBlock Text="{Binding StatusText}" FontSize="11" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>
