@@ -300,6 +300,71 @@
     </Style.Triggers>
   </Style>
 
+  <!-- An on/off switch. Content is not shown: label it with AutomationProperties.LabeledBy or Name. -->
+  <Style x:Key="Switch" TargetType="CheckBox">
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="CheckBox">
+          <Border x:Name="Track" Width="40" Height="22" CornerRadius="11" Background="#2A333D" BorderThickness="2" BorderBrush="Transparent">
+            <Ellipse x:Name="Thumb" Width="16" Height="16" Fill="#C9D1D9" HorizontalAlignment="Left" Margin="1,0,0,0" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Track" Property="Background" Value="{StaticResource Brush.Accent}" />
+              <Setter TargetName="Thumb" Property="Fill" Value="White" />
+              <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+              <Setter TargetName="Thumb" Property="Margin" Value="0,0,1,0" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Track" Property="Opacity" Value="0.9" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource Brush.Link}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Track" Property="Opacity" Value="0.4" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A section in a page's own navigation list (Settings). -->
+  <Style x:Key="SectionNavItem" TargetType="ListBoxItem">
+    <Setter Property="Margin" Value="0,1" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Foreground" Value="#C9D1D9" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Bg" CornerRadius="8" MinHeight="40" Padding="12,0" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+            <ContentPresenter VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bg" Property="Background" Value="{StaticResource Brush.SurfaceHover}" />
+              <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Bg" Property="Background" Value="{StaticResource Brush.SurfaceSelected}" />
+              <Setter TargetName="Bg" Property="BorderBrush" Value="#24303D" />
+              <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+              <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource Brush.Link}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
   <!-- ===== Navigation rail ===== -->
   <Style x:Key="RailItem" TargetType="ListBoxItem">
     <Setter Property="Margin" Value="8,2" />

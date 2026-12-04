@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DeltaBridge.App.Services;
 using DeltaBridge.Core.Projects;
 using DeltaBridge.Core.DataCompare;
 using DeltaBridge.Core.Model;
@@ -36,17 +37,21 @@ public sealed partial class DataCompareViewModel : ObservableObject
 
     private readonly DataCompareService _compare;
     private readonly DataSyncService _sync;
+    private readonly AppSettings _settings;
     private CancellationTokenSource? _cancellation;
     private CancellationTokenSource? _rowsCancellation;
     private DataCompareResult? _result;
 
-    public DataCompareViewModel(HomeViewModel home, DataCompareService compare, DataSyncService sync)
+    public DataCompareViewModel(HomeViewModel home, DataCompareService compare, DataSyncService sync, AppSettings settings)
     {
         Home = home;
         _compare = compare;
         _sync = sync;
+        _settings = settings;
         home.Source.PropertyChanged += OnConnectionChanged;
         home.Target.PropertyChanged += OnConnectionChanged;
+        settings.DefaultsChanged += OnDefaultsChanged;
+        ApplyDefaults();
     }
 
     public HomeViewModel Home { get; }
@@ -130,6 +135,9 @@ public sealed partial class DataCompareViewModel : ObservableObject
 
     public bool IsProd => Home.Target.IsProduction;
 
+    /// <summary>True when the target's name must be typed before a sync (Settings › Safety).</summary>
+    public bool NeedsConfirmation => _settings.NeedsConfirmation(Home.Target.Environment);
+
     public string TargetDatabase => Home.Target.Database.Trim();
 
     public string SyncTitle => $"Sync {Home.Source.Environment.ToString().ToUpperInvariant()} → {Home.Target.Environment.ToString().ToUpperInvariant()}";
@@ -144,7 +152,7 @@ public sealed partial class DataCompareViewModel : ObservableObject
         {
             if (SelectedCount == 0) return "Select tables with differences to sync.";
             if (Changes == 0) return "Nothing to change with these options.";
-            if (IsProd && !ConfirmMatches) return $"Type {TargetDatabase} to confirm.";
+            if (NeedsConfirmation && !ConfirmMatches) return $"Type {TargetDatabase} to confirm.";
             return string.Create(CultureInfo.CurrentCulture, $"{Changes:N0} rows change in one transaction; any error rolls all of it back.");
         }
     }
@@ -156,6 +164,8 @@ public sealed partial class DataCompareViewModel : ObservableObject
     private DataCompareOptions Options => DataCompareOptions.Default with
     {
         Mode = IsExact ? DataCompareMode.Exact : DataCompareMode.Fast,
+        ChunkSize = Math.Max(1, _settings.Data.ChunkSize),
+        MaxParallelTables = Math.Max(1, _settings.Data.MaxParallelTables),
         IgnoredColumns = [.. IgnoredColumns.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
     };
 
@@ -283,7 +293,7 @@ public sealed partial class DataCompareViewModel : ObservableObject
         StatusText = done + " Compared again: " + StatusText;
     }
 
-    private bool CanSync() => CanEdit && SelectedCount > 0 && Changes > 0 && (!IsProd || ConfirmMatches);
+    private bool CanSync() => CanEdit && SelectedCount > 0 && Changes > 0 && (!NeedsConfirmation || ConfirmMatches);
 
     [RelayCommand(CanExecute = nameof(CanScript))]
     private async Task GenerateScriptAsync()
@@ -452,10 +462,36 @@ public sealed partial class DataCompareViewModel : ObservableObject
 
     partial void OnDeleteChanged(bool value) => UpdateTotals();
 
+    /// <summary>Takes the Settings page's data compare defaults; a run that is under way keeps its own.</summary>
+    private void ApplyDefaults()
+    {
+        var data = _settings.Data;
+        IsExact = data.Mode == DataCompareMode.Exact;
+        IgnoredColumns = data.IgnoredColumns;
+        Insert = data.Insert;
+        Update = data.Update;
+        Delete = data.Delete;
+    }
+
+    private void OnDefaultsChanged(object? sender, SettingsSection section)
+    {
+        if (section == SettingsSection.Data && !IsBusy)
+        {
+            ApplyDefaults();
+        }
+        else if (section == SettingsSection.Safety)
+        {
+            OnPropertyChanged(nameof(NeedsConfirmation));
+            OnPropertyChanged(nameof(SyncHint));
+            SyncCommand.NotifyCanExecuteChanged();
+        }
+    }
+
     private void OnConnectionChanged(object? sender, PropertyChangedEventArgs e)
     {
         CompareCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(IsProd));
+        OnPropertyChanged(nameof(NeedsConfirmation));
         OnPropertyChanged(nameof(TargetDatabase));
         OnPropertyChanged(nameof(SyncTitle));
         OnPropertyChanged(nameof(SyncHint));

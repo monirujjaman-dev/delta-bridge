@@ -116,6 +116,13 @@ public sealed class ConnectionAndProjectStoreTests : IDisposable
 
         Assert.True(reloaded.Delete(schema.Id));
         Assert.Single(new ProjectStore(_folder).All);
+
+        var changes = 0;
+        reloaded.Changed += (_, _) => changes++;
+        Assert.Equal(1, reloaded.Clear());
+        Assert.Equal(0, reloaded.Clear());
+        Assert.Equal(1, changes);
+        Assert.Empty(new ProjectStore(_folder).All);
     }
 
     [Fact]

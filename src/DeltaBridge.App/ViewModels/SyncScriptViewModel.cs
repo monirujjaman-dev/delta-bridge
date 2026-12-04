@@ -5,6 +5,7 @@ using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DeltaBridge.App.Services;
 using DeltaBridge.Core.Compare;
 using DeltaBridge.Core.Connections;
 using DeltaBridge.Core.Model;
@@ -29,7 +30,7 @@ public enum SyncPhase
 /// Deploying needs every data-loss warning acknowledged, no blockers, and for a PROD target the
 /// database name typed out.
 /// </summary>
-public sealed partial class SyncScriptViewModel(PreflightChecker preflight, SyncDeployer deployer, CompareService compareService) : ObservableObject
+public sealed partial class SyncScriptViewModel(PreflightChecker preflight, SyncDeployer deployer, CompareService compareService, AppSettings settings) : ObservableObject
 {
     private SyncRequest? _request;
     private SyncScript? _script;
@@ -81,6 +82,11 @@ public sealed partial class SyncScriptViewModel(PreflightChecker preflight, Sync
 
     public bool IsProd => TargetEnvironment == EnvironmentTag.Prod;
 
+    /// <summary>True when the target's name must be typed before a deploy (Settings › Safety).</summary>
+    public bool NeedsConfirmation => settings.NeedsConfirmation(TargetEnvironment);
+
+    public string TargetTag => TargetEnvironment.ToString().ToUpperInvariant();
+
     public bool IsReviewing => Phase == SyncPhase.Review;
 
     public bool ShowProgress => Phase != SyncPhase.Review;
@@ -98,7 +104,7 @@ public sealed partial class SyncScriptViewModel(PreflightChecker preflight, Sync
             if (HasBlockers) return "Resolve the blockers above: change the selection on the compare page.";
             var open = Warnings.Count(w => w.NeedsAcknowledgement && !w.IsAcknowledged);
             if (open > 0) return open == 1 ? "Acknowledge the data loss above." : $"Acknowledge the {open} data-loss warnings above.";
-            if (IsProd && !ConfirmMatches) return $"Type {TargetDatabase} to confirm.";
+            if (NeedsConfirmation && !ConfirmMatches) return $"Type {TargetDatabase} to confirm.";
             return "Runs in one transaction. The first error rolls everything back.";
         }
     }
@@ -191,7 +197,13 @@ public sealed partial class SyncScriptViewModel(PreflightChecker preflight, Sync
 
     partial void OnConfirmTextChanged(string value) => RefreshDeployState();
 
-    partial void OnTargetEnvironmentChanged(EnvironmentTag value) => OnPropertyChanged(nameof(IsProd));
+    partial void OnTargetEnvironmentChanged(EnvironmentTag value)
+    {
+        OnPropertyChanged(nameof(IsProd));
+        OnPropertyChanged(nameof(NeedsConfirmation));
+        OnPropertyChanged(nameof(TargetTag));
+        RefreshDeployState();
+    }
 
     partial void OnPhaseChanged(SyncPhase value) => RefreshDeployState();
 
@@ -207,7 +219,7 @@ public sealed partial class SyncScriptViewModel(PreflightChecker preflight, Sync
         _script is { IsEmpty: false, HasBlockers: false }
         && Phase is SyncPhase.Review or SyncPhase.Failed
         && Warnings.All(w => !w.NeedsAcknowledgement || w.IsAcknowledged)
-        && (!IsProd || ConfirmMatches);
+        && (!NeedsConfirmation || ConfirmMatches);
 
     [RelayCommand(CanExecute = nameof(CanDeploy))]
     private async Task DeployAsync()

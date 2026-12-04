@@ -290,9 +290,9 @@
               <TextBlock Text="Indexes" Style="{StaticResource Text.Muted}" />
             </DockPanel>
 
-            <StackPanel Margin="0,10,0,0" Visibility="{Binding IsProd, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Margin="0,10,0,0" Visibility="{Binding NeedsConfirmation, Converter={StaticResource BoolToVisibility}}">
               <TextBlock TextWrapping="Wrap">
-                <Run Text="This changes data in" /> <Run Text="PROD" FontWeight="SemiBold" Foreground="{StaticResource Brush.Target}" /><Run Text=". Type" /> <Run Text="{Binding TargetDatabase, Mode=OneWay}" FontFamily="{StaticResource Font.Mono}" FontWeight="SemiBold" /> <Run Text="to confirm." />
+                <Run Text="This changes data in" /> <Run Text="{Binding TargetTag, Mode=OneWay}" FontWeight="SemiBold"><Run.Style><Style TargetType="Run"><Setter Property="Foreground" Value="{StaticResource Brush.Text}" /><Style.Triggers><DataTrigger Binding="{Binding IsProd}" Value="True"><Setter Property="Foreground" Value="{StaticResource Brush.Target}" /></DataTrigger></Style.Triggers></Style></Run.Style></Run><Run Text=". Type" /> <Run Text="{Binding TargetDatabase, Mode=OneWay}" FontFamily="{StaticResource Font.Mono}" FontWeight="SemiBold" /> <Run Text="to confirm." />
               </TextBlock>
               <TextBox Text="{Binding ConfirmText, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}" Margin="0,8,0,0"
                        AutomationProperties.Name="Type the target database name to confirm" />

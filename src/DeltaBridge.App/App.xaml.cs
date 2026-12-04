@@ -32,6 +32,7 @@ public partial class App : Application
         builder.Services.AddTransient<ConnectionManagerViewModel>();
         builder.Services.AddSingleton<HomeViewModel>();
         builder.Services.AddSingleton<ProjectsViewModel>();
+        builder.Services.AddSingleton<SettingsViewModel>();
         builder.Services.AddSingleton<SchemaCompareViewModel>();
         builder.Services.AddSingleton<PreflightChecker>();
         builder.Services.AddSingleton<SyncDeployer>();

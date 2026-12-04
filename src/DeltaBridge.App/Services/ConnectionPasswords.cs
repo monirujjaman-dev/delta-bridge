@@ -14,6 +14,18 @@ public sealed class ConnectionPasswords(ICredentialStore store)
 
     public bool IsRemembered(Guid id) => store.GetPassword(id) is not null;
 
+    /// <summary>Forgets the passwords of <paramref name="ids"/>, remembered or typed this session.</summary>
+    public void ForgetAll(IEnumerable<Guid> ids)
+    {
+        foreach (var id in ids)
+        {
+            _session.Remove(id);
+            store.DeletePassword(id);
+        }
+
+        _session.Clear();
+    }
+
     public void Set(Guid id, string? password, bool remember)
     {
         if (string.IsNullOrEmpty(password))

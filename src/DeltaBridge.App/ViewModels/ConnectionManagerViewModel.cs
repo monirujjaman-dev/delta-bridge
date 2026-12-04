@@ -31,17 +31,19 @@ public sealed partial class ConnectionManagerViewModel : ObservableObject
     private readonly ConnectionStore _store;
     private readonly ConnectionPasswords _passwords;
     private readonly ProjectStore _projects;
+    private readonly AppSettings _settings;
     private readonly CancellationTokenSource _closing = new();
     private bool _loading;
     private string? _databasesFor;
     private string? _testedFor;
     private ConnectionTestResult? _lastTest;
 
-    public ConnectionManagerViewModel(ConnectionStore store, ConnectionPasswords passwords, ProjectStore projects)
+    public ConnectionManagerViewModel(ConnectionStore store, ConnectionPasswords passwords, ProjectStore projects, AppSettings settings)
     {
         _store = store;
         _passwords = passwords;
         _projects = projects;
+        _settings = settings;
         ConnectionsView = CollectionViewSource.GetDefaultView(Connections);
         ConnectionsView.Filter = o => o is SavedConnectionItem item && item.Matches(Filter);
         Reload();
@@ -203,7 +205,17 @@ public sealed partial class ConnectionManagerViewModel : ObservableObject
     private void NewConnection()
     {
         Selected = null;
-        Load(new ConnectionProfile { Server = string.Empty, Database = string.Empty, Id = Guid.Empty });
+        // A new connection starts from the Settings page's connection defaults.
+        var defaults = _settings.Connections;
+        Load(new ConnectionProfile
+        {
+            Server = string.Empty,
+            Database = string.Empty,
+            Id = Guid.Empty,
+            Encrypt = defaults.Encrypt,
+            TrustServerCertificate = defaults.TrustServerCertificate,
+            ConnectTimeoutSeconds = Math.Max(1, defaults.ConnectTimeoutSeconds),
+        });
     }
 
     [RelayCommand(CanExecute = nameof(CanTest))]
@@ -306,7 +318,7 @@ public sealed partial class ConnectionManagerViewModel : ObservableObject
         }
 
         var id = Selected?.Id ?? Guid.NewGuid();
-        var profile = BuildProfile(id) with { ConnectTimeoutSeconds = Selected?.Profile.ConnectTimeoutSeconds ?? 15 };
+        var profile = BuildProfile(id);
         _store.Save(profile);
         _passwords.Set(id, IsSqlLogin ? Password : null, RememberPassword);
         if (_lastTest is { } test && _testedFor == TestKey())
@@ -370,7 +382,7 @@ public sealed partial class ConnectionManagerViewModel : ObservableObject
             Encrypt = profile.Encrypt;
             TrustServerCertificate = profile.TrustServerCertificate;
             Password = profile.Id == Guid.Empty ? null : _passwords.Get(profile.Id);
-            RememberPassword = profile.Id == Guid.Empty || !IsSqlLogin || _passwords.IsRemembered(profile.Id) || Password is null;
+            RememberPassword = profile.Id == Guid.Empty ? _settings.Connections.RememberPassword : !IsSqlLogin || _passwords.IsRemembered(profile.Id) || Password is null;
             Databases.Clear();
             if (!string.IsNullOrEmpty(profile.Database))
             {
@@ -430,6 +442,7 @@ public sealed partial class ConnectionManagerViewModel : ObservableObject
         Environment = Environment,
         Encrypt = Encrypt,
         TrustServerCertificate = TrustServerCertificate,
+        ConnectTimeoutSeconds = Selected?.Profile.ConnectTimeoutSeconds ?? Math.Max(1, _settings.Connections.ConnectTimeoutSeconds),
     };
 
     /// <summary>Identifies where and how the server is reached; the database list depends only on this.</summary>

@@ -56,6 +56,14 @@ In the app, Home owns the two `ConnectionInputViewModel`s every page reads. The 
 
 `ConnectionTester.TestAsync` reads the version, edition, engine edition and compatibility level in one query. Azure SQL Database and Managed Instance (engine editions 5 and 8) report version 12 and are always treated as supported. `ListDatabasesAsync` lists the online databases the login can open, user databases first.
 
+## Settings
+
+`AppSettings` (app) is `settings.json`: the last source, target and mode on Home, plus one section per page (`SchemaDefaults`, `DataDefaults`, `TransferDefaults`, `ConnectionDefaults`) and `Confirm`, which says which targets need their name typed before a deploy, data sync or transfer (PROD, TEST and PROD, or every target; `NeedsConfirmation` answers it for a tag). Enums are written as names; a missing or unreadable file falls back to the defaults.
+
+`SettingsViewModel` saves a section as soon as one of its values changes and raises `DefaultsChanged` with that section. The schema page reads its options when it runs, so the next compare (or Compare again) uses them. The data compare and transfer pages copy their starting values in when they are created and again on `DefaultsChanged`, unless a run is under way; a page's own choices otherwise stay as the user set them for that run. The connection manager reads `ConnectionDefaults` for a new connection only. Number fields are clamped when saved (chunk 100–1,000,000 rows, batch 100–1,000,000 rows, timeout 1–300 s).
+
+Forget passwords deletes each saved connection's DPAPI file and the session cache, and clears the passwords held by Home's two slots, so the next run asks again. Clear history is `ProjectStore.Clear()`.
+
 ## Installer
 
 `installer/Package.wxs` is a WiX 5 package. `build.ps1` publishes the app self-contained for `win-x64` (ReadyToRun) into `artifacts/publish/app` and the CLI as one compressed self-contained `deltabridge.exe` into `artifacts/publish/cli`, then builds the MSI. The CLI has its own `cli` folder because the app's `DeltaBridge.dll` and the CLI's `deltabridge.dll` would be the same file on Windows. The MSI installs per machine, adds a Start menu shortcut and puts the `cli` folder on the system `PATH`; `MajorUpgrade` replaces older versions. WiX is not moved past 5 because later majors come with a maintenance-fee EULA for commercial use.
@@ -85,7 +93,7 @@ Changed modules are scripted with `ALTER` (`SqlText.ToAlter`), which keeps permi
 
 `SyncScript.ToSql()` renders a file for SSMS or sqlcmd: session settings, a check that it runs against the database it was made for, one transaction, and after every batch a guard (`IF @@ERROR <> 0 … ROLLBACK; IF @@TRANCOUNT = 0 SET NOEXEC ON`) that stops at the first error. `SyncDeployer` runs the same steps batch by batch inside a `SqlTransaction` and rolls back on the first error, so it never has to split text on `GO`.
 
-In the app, Generate sync script opens the review page: the script, the pre-flight checks with row counts, and Deploy. Deploy stays disabled until every data-loss warning is ticked, there are no blockers, and, for a PROD target, the database name is typed out. After a deploy the databases are compared again.
+In the app, Generate sync script opens the review page: the script, the pre-flight checks with row counts, and Deploy. Deploy stays disabled until every data-loss warning is ticked, there are no blockers, and, for a target that `AppSettings.NeedsConfirmation` covers (PROD by default), the database name is typed out. After a deploy the databases are compared again.
 
 Not handled yet: renames (a rename shows as drop + create), moving data between columns, rollback scripts, backups before deploy, and objects the catalog reader does not read.
 
@@ -103,7 +111,7 @@ SqlBulkCopy refuses text from a `SqlDataReader` when the source and target colla
 
 Progress comes through `IProgress<TableProgress>` (from `SqlRowsCopied`, every `ProgressEvery` rows) and `IProgress<TransferLogEntry>`. Row totals are estimates from `sys.partitions`, which is instant.
 
-The Transfer page uses the Home page's source and target. Nothing is selected by default, and a PROD target needs its database name typed out. A 500 ms timer works out the totals, the rate over the last 5 seconds and the time remaining.
+The Transfer page uses the Home page's source and target. Nothing is selected by default, and a PROD target (or any target Settings › Safety covers) needs its database name typed out. A 500 ms timer works out the totals, the rate over the last 5 seconds and the time remaining.
 
 After a run, "Verify with data compare" opens the Data page and compares the copied tables.
 

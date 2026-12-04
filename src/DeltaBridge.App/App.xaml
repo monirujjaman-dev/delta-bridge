@@ -18,6 +18,7 @@
       <conv:InverseBooleanConverter x:Key="InverseBool" />
       <conv:EnumEqualsConverter x:Key="EnumEquals" />
       <conv:EmptyToVisibilityConverter x:Key="EmptyToVisibility" />
+      <conv:EnumToVisibilityConverter x:Key="EnumToVisibility" />
 
       <!-- Each page view model is shown by its view. -->
       <DataTemplate DataType="{x:Type vm:HomeViewModel}">
@@ -38,8 +39,8 @@
       <DataTemplate DataType="{x:Type vm:ProjectsViewModel}">
         <views:ProjectsView />
       </DataTemplate>
-      <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}">
-        <views:PlaceholderView />
+      <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+        <views:SettingsView />
       </DataTemplate>
     </ResourceDictionary>
   </Application.Resources>

@@ -28,11 +28,9 @@
                  ItemContainerStyle="{StaticResource RailItem}" Background="Transparent" BorderThickness="0"
                  AutomationProperties.Name="Main navigation"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
-        <ListBox DockPanel.Dock="Bottom" ItemContainerStyle="{StaticResource RailItem}" Background="Transparent" BorderThickness="0"
-                 AutomationProperties.Name="Settings navigation"
-                 SelectionChanged="OnSettingsSelected">
-          <ListBoxItem DataContext="{Binding SettingsItem}" Content="{Binding}" />
-        </ListBox>
+        <ListBox DockPanel.Dock="Bottom" ItemsSource="{Binding FooterItems}" SelectedItem="{Binding SelectedFooter}"
+                 ItemContainerStyle="{StaticResource RailItem}" Background="Transparent" BorderThickness="0"
+                 AutomationProperties.Name="Settings navigation" />
       </DockPanel>
     </Border>
 

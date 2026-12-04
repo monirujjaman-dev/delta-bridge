@@ -15,13 +15,15 @@ namespace DeltaBridge.App.ViewModels;
 public sealed partial class SchemaCompareViewModel : ObservableObject
 {
     private readonly CompareService _compareService;
+    private readonly AppSettings _settings;
     private CompareRequest? _lastRequest;
     private SchemaComparison? _lastResult;
     private CancellationTokenSource? _cancellation;
 
-    public SchemaCompareViewModel(CompareService compareService)
+    public SchemaCompareViewModel(CompareService compareService, AppSettings settings)
     {
         _compareService = compareService;
+        _settings = settings;
 
         TypeFilters =
         [
@@ -147,7 +149,7 @@ public sealed partial class SchemaCompareViewModel : ObservableObject
             var result = await _compareService.CompareAsync(
                 request.Source.BuildConnectionString(request.SourcePassword),
                 request.Target.BuildConnectionString(request.TargetPassword),
-                SchemaCompareOptions.Default,
+                _settings.Schema.ToOptions(),
                 token);
 
             Load(result);

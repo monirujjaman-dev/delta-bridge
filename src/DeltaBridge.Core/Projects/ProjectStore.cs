@@ -149,6 +149,26 @@ public sealed class ProjectStore
         return true;
     }
 
+    /// <summary>Deletes every project. Returns how many there were.</summary>
+    public int Clear()
+    {
+        int count;
+        lock (_lock)
+        {
+            count = _items.Count;
+            if (count == 0)
+            {
+                return 0;
+            }
+
+            _items.Clear();
+            Persist();
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return count;
+    }
+
     /// <summary>Keeps projects in step after a saved connection is edited, so they open with its new settings.</summary>
     public void UpdateConnection(ConnectionProfile profile)
     {

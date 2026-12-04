@@ -2,7 +2,7 @@
 
 A fast, lightweight SQL Server compare and sync tool for Windows. It compares schemas (tables, columns, keys, indexes, views, procedures, functions and triggers), writes sync scripts, compares and syncs table rows, and copies data between databases.
 
-> **Status:** early MVP. Schema compare, sync scripts, data compare and sync, and data transfer work in the desktop app and the command line. The app keeps saved connections and projects, and ships as an MSI (see [Roadmap](#roadmap)).
+> **Status:** early MVP. Schema compare, sync scripts, data compare and sync, and data transfer work in the desktop app and the command line. The app keeps saved connections, projects and settings, and ships as an MSI (see [Roadmap](#roadmap)).
 
 ## Why it is fast
 
@@ -18,7 +18,7 @@ A fast, lightweight SQL Server compare and sync tool for Windows. It compares sc
 - Source is the desired state; target is what would change. Nothing is selected for sync by default.
 - Every change carries a risk level: `None`, `Rebuild`, `MayFail` (for example NULL → NOT NULL) or `DataLoss` (dropped column, narrowed type, dropped table).
 - Connections are tagged DEV, TEST or PROD. Production is marked in red everywhere.
-- Sync scripts run in one transaction and roll back at the first error. Before deploying, pre-flight checks count the rows each risky change affects, every data-loss change must be acknowledged, and a PROD target needs its database name typed out.
+- Sync scripts run in one transaction and roll back at the first error. Before deploying, pre-flight checks count the rows each risky change affects, every data-loss change must be acknowledged, and a PROD target needs its database name typed out (Settings › Safety can ask for it on TEST targets too, or on every target).
 - Data transfer loads each table in its own transaction: a table that fails is rolled back and the others carry on. Foreign keys and checks are switched off for the load and switched back on `WITH CHECK`, so SQL Server trusts them again; one that the loaded rows break is switched on without the check and reported.
 - Data sync changes the target in one transaction: deletes (off by default), updates and inserts, parent tables first. The differences can also be saved as a script of plain statements to review first.
 - Saved passwords are encrypted with Windows DPAPI for the current user. "Remember password" off keeps a password only until the app closes.
@@ -27,6 +27,7 @@ A fast, lightweight SQL Server compare and sync tool for Windows. It compares sc
 
 - **Connection manager.** Click the source or target card on Home to open it. Saved connections are listed on the left with their environment tag and the result of their last test (green: connected, red: failed, grey: not tested). Authentication can be Windows, a SQL Server login or Microsoft Entra (interactive, with MFA). *Test connection* shows the server version, compatibility level and round-trip time, and fills the database list. *Save & use* saves the connection and puts it on the card.
 - **Projects.** With *Save as project* ticked, a run is kept with its source, target and mode (schema compare, data compare or data transfer). Home lists the five most recent with their last result; *History* lists them all. *Open* loads a project and runs it again.
+- **Settings.** The Settings page holds the starting values for each page: which object types a schema compare reads and what counts as a difference, the data compare mode, chunk size, ignored columns and sync actions, the transfer options, and how a new connection starts out (encryption, certificate trust, remember password, timeout). It also lists the keyboard shortcuts, opens the data folder, and can forget every remembered password or clear the project history. Changes are saved as they are made.
 - **Where things are kept.** `%LOCALAPPDATA%\DeltaBridge`: `connections.json`, `projects.json` and `settings.json` (no passwords in any of them) and `credentials\` (DPAPI-encrypted passwords, one file per connection). Uninstalling leaves this folder alone.
 
 ## Install
@@ -163,3 +164,4 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 4. ✅ Data transfer: streaming `SqlBulkCopy`, parallel tables, live progress (app and CLI)
 5. ✅ Data compare and sync: chunk checksums by key, row diffs, bulk sync through a staging table, sync scripts (app and CLI)
 6. ✅ Saved projects, connection manager, installer (MSI)
+7. ✅ Settings: defaults for each page, typed confirmation scope, data and privacy

@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DeltaBridge.App.Services;
 using DeltaBridge.Core.Projects;
 using DeltaBridge.Core.Transfer;
 
@@ -30,16 +31,20 @@ public sealed partial class TransferViewModel : ObservableObject
     private static readonly int[] ParallelChoices = [1, 2, 4, 8];
 
     private readonly DataTransferService _service;
+    private readonly AppSettings _settings;
     private readonly DispatcherTimer _clock;
     private readonly Stopwatch _stopwatch = new();
     private readonly Queue<(TimeSpan At, long Rows)> _rateWindow = new();
     private CancellationTokenSource? _cancellation;
     private string? _plannedFor;
 
-    public TransferViewModel(HomeViewModel home, DataTransferService service)
+    public TransferViewModel(HomeViewModel home, DataTransferService service, AppSettings settings)
     {
         Home = home;
         _service = service;
+        _settings = settings;
+        settings.DefaultsChanged += OnDefaultsChanged;
+        ApplyDefaults();
         home.Source.PropertyChanged += OnConnectionChanged;
         home.Target.PropertyChanged += OnConnectionChanged;
         _clock = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
@@ -120,6 +125,11 @@ public sealed partial class TransferViewModel : ObservableObject
 
     public bool IsProd => Home.Target.IsProduction;
 
+    /// <summary>True when the target's name must be typed before a transfer (Settings › Safety).</summary>
+    public bool NeedsConfirmation => _settings.NeedsConfirmation(Home.Target.Environment);
+
+    public string TargetTag => Home.Target.Environment.ToString().ToUpperInvariant();
+
     /// <summary>The other radio button of <see cref="ReplaceExisting"/>.</summary>
     public bool AppendExisting
     {
@@ -132,7 +142,7 @@ public sealed partial class TransferViewModel : ObservableObject
         get
         {
             if (SelectedCount == 0) return "Select the tables to copy.";
-            if (IsProd && !ConfirmMatches) return $"Type {TargetDatabase} to confirm.";
+            if (NeedsConfirmation && !ConfirmMatches) return $"Type {TargetDatabase} to confirm.";
             return ReplaceExisting
                 ? $"Replaces all rows in {SelectedCount} target tables. Each table loads in its own transaction."
                 : $"Adds rows to {SelectedCount} target tables. Each table loads in its own transaction.";
@@ -228,6 +238,7 @@ public sealed partial class TransferViewModel : ObservableObject
             ExistingRows = ReplaceExisting ? ExistingRows.Replace : ExistingRows.Append,
             MaxParallelTables = MaxParallel,
             BatchSize = Math.Max(1, BatchSize),
+            KeepIdentity = _settings.Transfer.KeepIdentity,
         };
 
         // Both are created on the UI thread, so their reports arrive here.
@@ -272,7 +283,7 @@ public sealed partial class TransferViewModel : ObservableObject
         }
     }
 
-    private bool CanStart() => CanEditSelection && SelectedCount > 0 && (!IsProd || ConfirmMatches);
+    private bool CanStart() => CanEditSelection && SelectedCount > 0 && (!NeedsConfirmation || ConfirmMatches);
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
     private void Cancel() => _cancellation?.Cancel();
@@ -337,12 +348,38 @@ public sealed partial class TransferViewModel : ObservableObject
 
     partial void OnConfirmTextChanged(string value) => OnPropertyChanged(nameof(StartHint));
 
+    /// <summary>Takes the Settings page's transfer defaults; a transfer that is running keeps its own.</summary>
+    private void ApplyDefaults()
+    {
+        var transfer = _settings.Transfer;
+        ReplaceExisting = transfer.ReplaceExisting;
+        MaxParallel = ParallelChoices.Contains(transfer.MaxParallelTables) ? transfer.MaxParallelTables : 4;
+        BatchSize = Math.Max(1, transfer.BatchSize);
+    }
+
+    private void OnDefaultsChanged(object? sender, SettingsSection section)
+    {
+        if (section == SettingsSection.Transfer && !IsRunning)
+        {
+            ApplyDefaults();
+        }
+        else if (section == SettingsSection.Safety)
+        {
+            OnPropertyChanged(nameof(NeedsConfirmation));
+            OnPropertyChanged(nameof(StartHint));
+            StartCommand.NotifyCanExecuteChanged();
+        }
+    }
+
     private void OnConnectionChanged(object? sender, PropertyChangedEventArgs e)
     {
         LoadTablesCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(TargetDatabase));
         OnPropertyChanged(nameof(IsProd));
+        OnPropertyChanged(nameof(NeedsConfirmation));
+        OnPropertyChanged(nameof(TargetTag));
         OnPropertyChanged(nameof(StartHint));
+        StartCommand.NotifyCanExecuteChanged();
 
         // A plan is only good for the databases it was made for.
         if (Phase is TransferPhase.Ready or TransferPhase.Finished && _plannedFor != PlanKey())

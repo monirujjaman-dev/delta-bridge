@@ -353,7 +353,7 @@
             Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="{Binding IsProd, Converter={StaticResource BoolToVisibility}}">
+          <StackPanel Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="{Binding NeedsConfirmation, Converter={StaticResource BoolToVisibility}}">
             <TextBlock VerticalAlignment="Center" Margin="0,0,8,0">
               <Run Text="Type" /> <Run Text="{Binding TargetDatabase, Mode=OneWay}" FontFamily="{StaticResource Font.Mono}" FontWeight="SemiBold" />
             </TextBlock>

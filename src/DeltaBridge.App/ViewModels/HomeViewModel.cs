@@ -232,6 +232,13 @@ public sealed partial class HomeViewModel : ObservableObject
         }
     }
 
+    /// <summary>After Settings forgets every password: the next run asks for them again.</summary>
+    public void ForgetPasswords()
+    {
+        Source.Password = null;
+        Target.Password = null;
+    }
+
     /// <summary>A SQL login without a password this session opens the connection manager to ask for it.</summary>
     private bool EnsurePassword(ConnectionInputViewModel slot)
     {

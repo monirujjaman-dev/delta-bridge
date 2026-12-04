@@ -16,7 +16,8 @@ public sealed partial class ShellViewModel : ObservableObject
         SyncScriptViewModel syncScript,
         DataCompareViewModel dataCompare,
         TransferViewModel transfer,
-        ProjectsViewModel projects)
+        ProjectsViewModel projects,
+        SettingsViewModel settings)
     {
         var homeItem = new NavItem("Home", Icon("Icon.Home"), home);
         var schemaItem = new NavItem("Schema", Icon("Icon.Schema"), schemaCompare);
@@ -24,7 +25,8 @@ public sealed partial class ShellViewModel : ObservableObject
         var transferItem = new NavItem("Transfer", Icon("Icon.Transfer"), transfer);
         var projectsItem = new NavItem("History", Icon("Icon.History"), projects);
         NavItems = [homeItem, schemaItem, dataItem, transferItem, projectsItem];
-        SettingsItem = new NavItem("Settings", Icon("Icon.Settings"), new PlaceholderViewModel("Settings", "Comparison defaults, themes and keyboard shortcuts."));
+        SettingsItem = new NavItem("Settings", Icon("Icon.Settings"), settings);
+        FooterItems = [SettingsItem];
 
         home.RunRequested += async (_, request) =>
         {
@@ -82,6 +84,12 @@ public sealed partial class ShellViewModel : ObservableObject
 
     public NavItem SettingsItem { get; }
 
+    /// <summary>Items at the bottom of the rail; one of these or a <see cref="NavItems"/> entry is selected.</summary>
+    public IReadOnlyList<NavItem> FooterItems { get; }
+
+    [ObservableProperty]
+    private NavItem? _selectedFooter;
+
     [ObservableProperty]
     private NavItem? _selectedNav;
 
@@ -90,12 +98,31 @@ public sealed partial class ShellViewModel : ObservableObject
 
     partial void OnSelectedNavChanged(NavItem? value)
     {
-        if (value is not null)
+        if (value is null)
         {
-            Current = value.Page;
+            return;
         }
 
-        switch (value?.Page)
+        SelectedFooter = null;
+        Current = value.Page;
+        Refresh(value.Page);
+    }
+
+    partial void OnSelectedFooterChanged(NavItem? value)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        SelectedNav = null;
+        Current = value.Page;
+        Refresh(value.Page);
+    }
+
+    private static void Refresh(object page)
+    {
+        switch (page)
         {
             case HomeViewModel home:
                 home.Refresh();
@@ -103,11 +130,11 @@ public sealed partial class ShellViewModel : ObservableObject
             case ProjectsViewModel projects:
                 projects.Refresh();
                 break;
+            case SettingsViewModel settings:
+                settings.Refresh();
+                break;
         }
     }
 
     private static Geometry Icon(string key) => (Geometry)System.Windows.Application.Current.Resources[key];
 }
-
-/// <summary>Stand-in page for features that are not built yet.</summary>
-public sealed record PlaceholderViewModel(string Title, string Description);
