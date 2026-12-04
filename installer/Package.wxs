@@ -1,0 +1,64 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <!--
+    DeltaBridge for Windows x64, installed for all users under Program Files.
+    - The desktop app, with a Start menu shortcut.
+    - The deltabridge command-line tool in a "cli" folder, added to the system PATH.
+    Saved connections, projects and DPAPI-encrypted passwords live in %LOCALAPPDATA%\DeltaBridge
+    and are kept when DeltaBridge is uninstalled or upgraded.
+  -->
+  <Package Name="DeltaBridge"
+           Manufacturer="DeltaBridge"
+           Version="$(var.Version)"
+           UpgradeCode="9D722815-1740-4B18-AE4B-8515DA67060A"
+           Scope="perMachine"
+           Compressed="yes">
+    <SummaryInformation Description="DeltaBridge – SQL Server schema and data compare, sync and transfer" />
+
+    <!-- Installing any version replaces the one already there; downgrades are refused. -->
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="DeltaBridge.ico" SourceFile="..\src\DeltaBridge.App\Assets\DeltaBridge.ico" />
+    <Property Id="ARPPRODUCTICON" Value="DeltaBridge.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/monirujjaman-dev/delta-bridge" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="DeltaBridge">
+        <Directory Id="CLIFOLDER" Name="cli" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="DeltaBridge" AllowAbsent="no">
+      <!-- The executable gets its own component so the Start menu shortcut can hang off it. -->
+      <Component Id="AppExe" Directory="INSTALLFOLDER">
+        <File Id="DeltaBridgeExe" Source="$(var.AppDir)\DeltaBridge.exe" KeyPath="yes">
+          <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="DeltaBridge"
+                    Description="Compare, sync and transfer SQL Server schemas and data"
+                    WorkingDirectory="INSTALLFOLDER" />
+        </File>
+      </Component>
+      <Files Directory="INSTALLFOLDER" Include="$(var.AppDir)\**">
+        <Exclude Files="$(var.AppDir)\DeltaBridge.exe" />
+        <Exclude Files="$(var.AppDir)\**\*.pdb" />
+      </Files>
+
+      <Files Directory="CLIFOLDER" Include="$(var.CliDir)\**">
+        <Exclude Files="$(var.CliDir)\**\*.pdb" />
+      </Files>
+      <Component Id="CliOnPath" Directory="CLIFOLDER" Guid="A4A01A93-6606-4BC5-A7BB-B9E1C331F6BC">
+        <CreateFolder />
+        <Environment Id="PathCli" Name="PATH" Value="[CLIFOLDER]" Part="last" Action="set" System="yes" Permanent="no" />
+      </Component>
+    </Feature>
+
+    <!-- Welcome, choose a folder, install. There is no licence page. -->
+    <UI>
+      <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="99" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="99" />
+    </UI>
+  </Package>
+</Wix>

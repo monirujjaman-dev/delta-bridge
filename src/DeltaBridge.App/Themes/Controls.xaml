@@ -3,6 +3,7 @@
                     xmlns:conn="clr-namespace:DeltaBridge.Core.Connections;assembly=DeltaBridge.Core"
                     xmlns:cmp="clr-namespace:DeltaBridge.Core.Compare;assembly=DeltaBridge.Core"
                     xmlns:sync="clr-namespace:DeltaBridge.Core.Sync;assembly=DeltaBridge.Core"
+                    xmlns:proj="clr-namespace:DeltaBridge.Core.Projects;assembly=DeltaBridge.Core"
                     xmlns:vm="clr-namespace:DeltaBridge.App.ViewModels">
 
   <!-- ===== Text ===== -->
@@ -95,6 +96,208 @@
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Margin" Value="0,0,6,6" />
     <Setter Property="Template" Value="{StaticResource ChipTemplate}" />
+  </Style>
+
+  <!-- ===== Forms ===== -->
+  <Style x:Key="Text.FieldLabel" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="#C9D1D9" />
+    <Setter Property="Margin" Value="0,0,0,6" />
+  </Style>
+
+  <!-- One option of a segmented control (radio buttons in a sunken strip). -->
+  <Style x:Key="Segment" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="Bg" CornerRadius="5" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" Padding="10,0">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Bg" Property="Background" Value="#1F2731" />
+              <Setter TargetName="Bg" Property="BorderBrush" Value="#2F3A47" />
+              <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource Brush.Link}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- DEV / TEST / PROD picker: Content is the tag's label; the checked one takes the tag's colours. -->
+  <Style x:Key="EnvPick" TargetType="RadioButton">
+    <Setter Property="Foreground" Value="{StaticResource Brush.TextMuted}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="Bg" CornerRadius="6" Background="{StaticResource Brush.Background}" BorderThickness="1" BorderBrush="{StaticResource Brush.BorderStrong}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bg" Property="BorderBrush" Value="#3A4757" />
+            </Trigger>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="IsChecked" Value="True" />
+                <Condition Property="Content" Value="DEV" />
+              </MultiTrigger.Conditions>
+              <Setter Property="Foreground" Value="#56D364" />
+              <Setter TargetName="Bg" Property="Background" Value="#0F2A1A" />
+              <Setter TargetName="Bg" Property="BorderBrush" Value="#1E4D2B" />
+            </MultiTrigger>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="IsChecked" Value="True" />
+                <Condition Property="Content" Value="TEST" />
+              </MultiTrigger.Conditions>
+              <Setter Property="Foreground" Value="#E3B341" />
+              <Setter TargetName="Bg" Property="Background" Value="#2B2108" />
+              <Setter TargetName="Bg" Property="BorderBrush" Value="#4D3A0F" />
+            </MultiTrigger>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="IsChecked" Value="True" />
+                <Condition Property="Content" Value="PROD" />
+              </MultiTrigger.Conditions>
+              <Setter Property="Foreground" Value="#FF7B72" />
+              <Setter TargetName="Bg" Property="Background" Value="#3A1013" />
+              <Setter TargetName="Bg" Property="BorderBrush" Value="#6E1F23" />
+            </MultiTrigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource Brush.Link}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A row in a list of saved connections or projects. -->
+  <Style x:Key="ListRow" TargetType="ListBoxItem">
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Margin" Value="0,0,0,2" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Bg" CornerRadius="8" Padding="12,10" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+            <ContentPresenter />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bg" Property="Background" Value="{StaticResource Brush.SurfaceHover}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter TargetName="Bg" Property="Background" Value="{StaticResource Brush.SurfaceSelected}" />
+              <Setter TargetName="Bg" Property="BorderBrush" Value="#24303D" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Bg" Property="BorderBrush" Value="{StaticResource Brush.Link}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A borderless square button holding an icon, e.g. a dialog's close button. -->
+  <Style x:Key="Button.Icon" TargetType="Button">
+    <Setter Property="Foreground" Value="#C9D1D9" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="34" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Bg" CornerRadius="6" Background="Transparent">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bg" Property="Background" Value="{StaticResource Brush.SurfaceHover}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Bg" Property="Background" Value="{StaticResource Brush.SurfaceHover}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- ===== Saved connection status dot: Content = ConnectionStatus ===== -->
+  <DataTemplate DataType="{x:Type conn:ConnectionStatus}">
+    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding}" Value="{x:Static conn:ConnectionStatus.Ok}">
+        <Setter TargetName="Dot" Property="Fill" Value="{StaticResource Brush.Ok}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding}" Value="{x:Static conn:ConnectionStatus.Failed}">
+        <Setter TargetName="Dot" Property="Fill" Value="#F85149" />
+      </DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+
+  <!-- ===== Project result dot: Content = RunOutcome ===== -->
+  <DataTemplate DataType="{x:Type proj:RunOutcome}">
+    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{StaticResource Brush.TextMuted}" VerticalAlignment="Center" />
+    <DataTemplate.Triggers>
+      <DataTrigger Binding="{Binding}" Value="{x:Static proj:RunOutcome.Identical}">
+        <Setter TargetName="Dot" Property="Fill" Value="{StaticResource Brush.Ok}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding}" Value="{x:Static proj:RunOutcome.Completed}">
+        <Setter TargetName="Dot" Property="Fill" Value="{StaticResource Brush.Ok}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding}" Value="{x:Static proj:RunOutcome.Different}">
+        <Setter TargetName="Dot" Property="Fill" Value="{StaticResource Brush.Diff}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding}" Value="{x:Static proj:RunOutcome.Failed}">
+        <Setter TargetName="Dot" Property="Fill" Value="#F85149" />
+      </DataTrigger>
+    </DataTemplate.Triggers>
+  </DataTemplate>
+
+  <!-- A keyboard key, e.g. F5. -->
+  <Style x:Key="Kbd" TargetType="Border">
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="#1A2129" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.BorderStrong}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextElement.FontFamily" Value="{StaticResource Font.Mono}" />
+    <Setter Property="TextElement.FontSize" Value="11" />
+    <Setter Property="TextElement.Foreground" Value="#C9D1D9" />
+  </Style>
+
+  <!-- A row of a table that highlights under the mouse (Recent projects, Projects page). -->
+  <Style x:Key="TableRow" TargetType="Border">
+    <Setter Property="BorderBrush" Value="#1A2028" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="16,9" />
+    <Setter Property="Background" Value="Transparent" />
+    <Style.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Background" Value="#141A21" />
+      </Trigger>
+    </Style.Triggers>
   </Style>
 
   <!-- ===== Navigation rail ===== -->

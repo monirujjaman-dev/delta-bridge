@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DeltaBridge.Core.Projects;
 using DeltaBridge.Core.DataCompare;
 using DeltaBridge.Core.Model;
 using DeltaBridge.Core.Transfer;
@@ -217,6 +218,7 @@ public sealed partial class DataCompareViewModel : ObservableObject
             }
 
             StatusText = Summary(_result);
+            RunFinished?.Invoke(this, Report(_result));
             SelectedTable = Tables.FirstOrDefault(t => previous is not null && ObjectName.IgnoreCase.Equals(t.Name, previous.Value))
                 ?? Tables.FirstOrDefault(t => t.HasDifferences)
                 ?? Tables.FirstOrDefault();
@@ -224,10 +226,12 @@ public sealed partial class DataCompareViewModel : ObservableObject
         catch (OperationCanceledException)
         {
             StatusText = "Compare cancelled.";
+            RunFinished?.Invoke(this, RunReport.Now(RunOutcome.Cancelled, "Cancelled"));
         }
         catch (Exception ex)
         {
             StatusText = $"Compare failed: {ex.Message}";
+            RunFinished?.Invoke(this, RunReport.Now(RunOutcome.Failed, "Failed"));
         }
         finally
         {
@@ -468,6 +472,21 @@ public sealed partial class DataCompareViewModel : ObservableObject
             UpdateTotals();
             StatusText = "The connections changed. Compare again.";
         }
+    }
+
+    /// <summary>Raised when a compare ends, so a saved project can record how it went.</summary>
+    public event EventHandler<ProjectRun>? RunFinished;
+
+    private static ProjectRun Report(DataCompareResult result)
+    {
+        var differing = result.Tables.Count(t => t.State == DataTableState.Different);
+        return result switch
+        {
+            { Cancelled: true } => RunReport.Now(RunOutcome.Cancelled, "Cancelled"),
+            { Failed: > 0 } => RunReport.Now(RunOutcome.Failed, RunReport.Count(result.Failed, "table") + " failed"),
+            _ when differing > 0 => RunReport.Now(RunOutcome.Different, RunReport.Count(differing, "table") + (differing == 1 ? " differs" : " differ")),
+            _ => RunReport.Now(RunOutcome.Identical, "Identical"),
+        };
     }
 
     private static string Summary(DataCompareResult result)

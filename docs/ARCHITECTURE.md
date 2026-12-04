@@ -14,7 +14,8 @@
                      │ Sync     → script, pre-flight,deploy│
                      │ Transfer → plan, parallel bulk copy │
                      │ DataCompare → row hashes, data sync │
-                     │ Connections → profiles, testing     │
+                     │ Connections → profiles, test, store │
+                     │ Projects → saved runs, last result  │
                      └──────────────────┬──────────────────┘
                               Microsoft.Data.SqlClient
 ```
@@ -42,6 +43,22 @@ Each `Change` has a `ChangeRisk`. The object's risk is the highest of its change
 ## UI
 
 The app uses the built-in WPF Fluent theme (`ThemeMode="Dark"`) and colour tokens in `Themes/Tokens.xaml`. Diff status always has a glyph (≠ + − =) as well as a colour. Objects are compared once; the type and status filters work on the in-memory result through an `ICollectionView`, so toggling is instant.
+
+## Connections and projects
+
+`ConnectionStore` and `ProjectStore` (Core) keep `connections.json` and `projects.json` in a folder the app passes in (`%LOCALAPPDATA%\DeltaBridge`). Writes go to a temporary file that then replaces the old one; a file that does not parse is renamed `.broken` and the store starts empty, so nothing is lost silently. Neither file holds a password: `ConnectionProfile` has none, and the app's `DpapiCredentialStore` keeps each remembered password in `credentials\<id>.bin`, encrypted for the current Windows user. `ConnectionPasswords` adds passwords typed with "Remember password" off, kept in memory for the session.
+
+A `SavedConnection` records the result of its last test and the server's product name. Editing where a connection points (server, database, authentication, login, encryption) forgets both.
+
+A `ComparisonProject` holds a copy of its source and target profiles, so it still opens after a saved connection is deleted; `ProjectStore.UpdateConnection` keeps the copies in step when a connection is edited. Opening a project uses the saved connection with the same id when there is one.
+
+In the app, Home owns the two `ConnectionInputViewModel`s every page reads. The connection manager (`ConnectionManagerWindow`, `ConnectionManagerViewModel`) is a dialog opened through `ConnectionDialog`. When Home starts a run with "Save as project" ticked, it saves the project and remembers it as the active one; the schema, data and transfer pages raise `RunFinished`, and the shell records the result against the active project if its kind, source and target still match.
+
+`ConnectionTester.TestAsync` reads the version, edition, engine edition and compatibility level in one query. Azure SQL Database and Managed Instance (engine editions 5 and 8) report version 12 and are always treated as supported. `ListDatabasesAsync` lists the online databases the login can open, user databases first.
+
+## Installer
+
+`installer/Package.wxs` is a WiX 5 package. `build.ps1` publishes the app self-contained for `win-x64` (ReadyToRun) into `artifacts/publish/app` and the CLI as one compressed self-contained `deltabridge.exe` into `artifacts/publish/cli`, then builds the MSI. The CLI has its own `cli` folder because the app's `DeltaBridge.dll` and the CLI's `deltabridge.dll` would be the same file on Windows. The MSI installs per machine, adds a Start menu shortcut and puts the `cli` folder on the system `PATH`; `MajorUpgrade` replaces older versions. WiX is not moved past 5 because later majors come with a maintenance-fee EULA for commercial use.
 
 ## Sync scripts
 

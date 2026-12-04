@@ -9,7 +9,12 @@
     <Description>DeltaBridge desktop app for Windows.</Description>
     <!-- WPF0001: Application.ThemeMode (built-in Fluent theme) is still marked experimental. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <ApplicationIcon>Assets\DeltaBridge.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\DeltaBridge.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />

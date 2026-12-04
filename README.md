@@ -2,7 +2,7 @@
 
 A fast, lightweight SQL Server compare and sync tool for Windows. It compares schemas (tables, columns, keys, indexes, views, procedures, functions and triggers), writes sync scripts, compares and syncs table rows, and copies data between databases.
 
-> **Status:** early MVP. Schema compare, sync scripts, data compare and sync, and data transfer work in the desktop app and the command line. Saved projects and an installer are next (see [Roadmap](#roadmap)).
+> **Status:** early MVP. Schema compare, sync scripts, data compare and sync, and data transfer work in the desktop app and the command line. The app keeps saved connections and projects, and ships as an MSI (see [Roadmap](#roadmap)).
 
 ## Why it is fast
 
@@ -21,7 +21,29 @@ A fast, lightweight SQL Server compare and sync tool for Windows. It compares sc
 - Sync scripts run in one transaction and roll back at the first error. Before deploying, pre-flight checks count the rows each risky change affects, every data-loss change must be acknowledged, and a PROD target needs its database name typed out.
 - Data transfer loads each table in its own transaction: a table that fails is rolled back and the others carry on. Foreign keys and checks are switched off for the load and switched back on `WITH CHECK`, so SQL Server trusts them again; one that the loaded rows break is switched on without the check and reported.
 - Data sync changes the target in one transaction: deletes (off by default), updates and inserts, parent tables first. The differences can also be saved as a script of plain statements to review first.
-- Saved passwords are encrypted with Windows DPAPI for the current user.
+- Saved passwords are encrypted with Windows DPAPI for the current user. "Remember password" off keeps a password only until the app closes.
+
+## Connections and projects
+
+- **Connection manager.** Click the source or target card on Home to open it. Saved connections are listed on the left with their environment tag and the result of their last test (green: connected, red: failed, grey: not tested). Authentication can be Windows, a SQL Server login or Microsoft Entra (interactive, with MFA). *Test connection* shows the server version, compatibility level and round-trip time, and fills the database list. *Save & use* saves the connection and puts it on the card.
+- **Projects.** With *Save as project* ticked, a run is kept with its source, target and mode (schema compare, data compare or data transfer). Home lists the five most recent with their last result; *History* lists them all. *Open* loads a project and runs it again.
+- **Where things are kept.** `%LOCALAPPDATA%\DeltaBridge`: `connections.json`, `projects.json` and `settings.json` (no passwords in any of them) and `credentials\` (DPAPI-encrypted passwords, one file per connection). Uninstalling leaves this folder alone.
+
+## Install
+
+Download `DeltaBridge-<version>-x64.msi` from the [releases](https://github.com/monirujjaman-dev/delta-bridge/releases) and run it. It installs for all users under `C:\Program Files\DeltaBridge`, adds DeltaBridge to the Start menu and puts the `deltabridge` command-line tool on the system `PATH`. Both are self-contained: no .NET runtime is needed. Installing a newer version replaces the old one. For an unattended install:
+
+```bash
+msiexec /i DeltaBridge-0.1.0-x64.msi /qn
+```
+
+To build the installer yourself (Windows, .NET 10 SDK):
+
+```bash
+pwsh ./installer/build.ps1 -Version 0.1.0
+```
+
+It publishes the app and the CLI for `win-x64` and packages them with [WiX](https://wixtoolset.org) 5 into `artifacts/installer`. CI builds the MSI on every push; pushing a tag such as `v0.2.0` publishes a GitHub release with it.
 
 ## Requirements
 
@@ -124,9 +146,10 @@ dotnet test --project tests/DeltaBridge.IntegrationTests
 
 | Project | Purpose |
 |---|---|
-| `src/DeltaBridge.Core` | Engine: catalog reader, schema model, comparer, T-SQL normalizer, object scripter, sync script generator and deployer, data compare and sync, data transfer, connections. No UI code. |
+| `src/DeltaBridge.Core` | Engine: catalog reader, schema model, comparer, T-SQL normalizer, object scripter, sync script generator and deployer, data compare and sync, data transfer, connections and saved projects. No UI code. |
 | `src/DeltaBridge.App` | WPF desktop app (MVVM with CommunityToolkit.Mvvm). |
 | `src/DeltaBridge.Cli` | `deltabridge` command-line tool for scripts and CI. |
+| `installer` | WiX MSI package and `build.ps1`. |
 | `tests/DeltaBridge.Core.Tests` | Fast unit tests against in-memory models. |
 | `tests/DeltaBridge.IntegrationTests` | End-to-end tests against a real SQL Server. |
 
@@ -139,4 +162,4 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 3. ✅ Sync script generator: dependency ordering, table rebuilds, pre-flight checks, deploy with typed confirmation for PROD
 4. ✅ Data transfer: streaming `SqlBulkCopy`, parallel tables, live progress (app and CLI)
 5. ✅ Data compare and sync: chunk checksums by key, row diffs, bulk sync through a staging table, sync scripts (app and CLI)
-6. Saved projects, connection manager, installer
+6. ✅ Saved projects, connection manager, installer (MSI)

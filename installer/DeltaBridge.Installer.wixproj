@@ -1,0 +1,24 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!--
+    Builds DeltaBridge-<version>-x64.msi from the published app and CLI.
+    Run installer\build.ps1, which publishes both and then builds this project (Windows only).
+  -->
+  <PropertyGroup>
+    <OutputName>DeltaBridge-$(Version)-x64</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <AppDir Condition="'$(AppDir)' == ''">$(MSBuildThisFileDirectory)..\artifacts\publish\app</AppDir>
+    <CliDir Condition="'$(CliDir)' == ''">$(MSBuildThisFileDirectory)..\artifacts\publish\cli</CliDir>
+    <DefineConstants>Version=$(Version);AppDir=$(AppDir);CliDir=$(CliDir)</DefineConstants>
+    <!-- Directory.Build.props sets C# options that do not apply here. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" />
+  </ItemGroup>
+
+  <Target Name="CheckPublished" BeforeTargets="Build">
+    <Error Condition="!Exists('$(AppDir)\DeltaBridge.exe')" Text="$(AppDir)\DeltaBridge.exe not found. Run installer\build.ps1, which publishes the app first." />
+    <Error Condition="!Exists('$(CliDir)\deltabridge.exe')" Text="$(CliDir)\deltabridge.exe not found. Run installer\build.ps1, which publishes the CLI first." />
+  </Target>
+</Project>

@@ -6,7 +6,7 @@
         xmlns:vm="clr-namespace:DeltaBridge.App.ViewModels"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:ShellViewModel}"
-        Title="DeltaBridge"
+        Title="DeltaBridge" Icon="Assets/DeltaBridge.ico"
         Width="1440" Height="900" MinWidth="1024" MinHeight="640"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource Brush.Background}"

@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using DeltaBridge.Core.Projects;
 
 namespace DeltaBridge.App.ViewModels;
 
@@ -9,25 +10,46 @@ public sealed record NavItem(string Label, Geometry Icon, object Page);
 /// <summary>Owns the navigation rail and the page shown next to it.</summary>
 public sealed partial class ShellViewModel : ObservableObject
 {
-    public ShellViewModel(HomeViewModel home, SchemaCompareViewModel schemaCompare, SyncScriptViewModel syncScript, DataCompareViewModel dataCompare, TransferViewModel transfer)
+    public ShellViewModel(
+        HomeViewModel home,
+        SchemaCompareViewModel schemaCompare,
+        SyncScriptViewModel syncScript,
+        DataCompareViewModel dataCompare,
+        TransferViewModel transfer,
+        ProjectsViewModel projects)
     {
+        var homeItem = new NavItem("Home", Icon("Icon.Home"), home);
         var schemaItem = new NavItem("Schema", Icon("Icon.Schema"), schemaCompare);
         var dataItem = new NavItem("Data", Icon("Icon.Data"), dataCompare);
-        NavItems =
-        [
-            new NavItem("Home", Icon("Icon.Home"), home),
-            schemaItem,
-            dataItem,
-            new NavItem("Transfer", Icon("Icon.Transfer"), transfer),
-            new NavItem("History", Icon("Icon.History"), new PlaceholderViewModel("History", "Saved comparison projects and past deployments.")),
-        ];
+        var transferItem = new NavItem("Transfer", Icon("Icon.Transfer"), transfer);
+        var projectsItem = new NavItem("History", Icon("Icon.History"), projects);
+        NavItems = [homeItem, schemaItem, dataItem, transferItem, projectsItem];
         SettingsItem = new NavItem("Settings", Icon("Icon.Settings"), new PlaceholderViewModel("Settings", "Comparison defaults, themes and keyboard shortcuts."));
 
-        home.CompareRequested += async (_, request) =>
+        home.RunRequested += async (_, request) =>
         {
-            SelectedNav = schemaItem;
-            await schemaCompare.RunAsync(request);
+            switch (request.Kind)
+            {
+                case ProjectKind.SchemaCompare:
+                    SelectedNav = schemaItem;
+                    await schemaCompare.RunAsync(request.Connections);
+                    break;
+                case ProjectKind.DataCompare:
+                    SelectedNav = dataItem;
+                    await dataCompare.RunAsync(null);
+                    break;
+                default:
+                    SelectedNav = transferItem;
+                    await transfer.LoadTablesCommand.ExecuteAsync(null);
+                    break;
+            }
         };
+        home.AllProjectsRequested += (_, _) => SelectedNav = projectsItem;
+
+        // Saved projects remember how their last run went.
+        schemaCompare.RunFinished += (_, run) => home.RecordRun(ProjectKind.SchemaCompare, run);
+        dataCompare.RunFinished += (_, run) => home.RecordRun(ProjectKind.DataCompare, run);
+        transfer.RunFinished += (_, run) => home.RecordRun(ProjectKind.DataTransfer, run);
 
         // The script page belongs to the Schema item: it opens from the compare page and goes back to it.
         schemaCompare.ScriptRequested += async (_, request) =>
@@ -71,6 +93,16 @@ public sealed partial class ShellViewModel : ObservableObject
         if (value is not null)
         {
             Current = value.Page;
+        }
+
+        switch (value?.Page)
+        {
+            case HomeViewModel home:
+                home.Refresh();
+                break;
+            case ProjectsViewModel projects:
+                projects.Refresh();
+                break;
         }
     }
 

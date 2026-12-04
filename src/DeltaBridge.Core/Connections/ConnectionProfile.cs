@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.Data.SqlClient;
 
 namespace DeltaBridge.Core.Connections;
@@ -48,6 +49,7 @@ public sealed record ConnectionProfile
 
     public int ConnectTimeoutSeconds { get; init; } = 15;
 
+    [JsonIgnore]
     public string Title => DisplayName ?? $"{Database} on {Server}";
 
     /// <param name="password">Required for <see cref="AuthenticationKind.SqlLogin"/>; ignored otherwise.</param>

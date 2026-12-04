@@ -1,0 +1,36 @@
+name: Release
+
+# Push a tag such as v0.2.0 to build the MSI and publish it as a GitHub release.
+# MSI versions are numbers only, so the tag must be vMAJOR.MINOR.PATCH.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  release:
+    name: Build and publish the MSI
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Unit tests
+        run: dotnet test --project tests/DeltaBridge.Core.Tests -c Release
+      - name: Build MSI
+        shell: pwsh
+        run: ./installer/build.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v')
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $msi = (Get-ChildItem artifacts/installer/*.msi).FullName
+          gh release create $env:GITHUB_REF_NAME $msi --title "DeltaBridge $env:GITHUB_REF_NAME" --generate-notes

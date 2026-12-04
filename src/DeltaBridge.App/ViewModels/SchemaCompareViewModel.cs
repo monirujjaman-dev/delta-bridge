@@ -5,6 +5,7 @@ using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DeltaBridge.App.Services;
+using DeltaBridge.Core.Projects;
 using DeltaBridge.Core.Compare;
 using DeltaBridge.Core.Connections;
 using DeltaBridge.Core.Model;
@@ -123,6 +124,9 @@ public sealed partial class SchemaCompareViewModel : ObservableObject
 
     public bool HasSelection => Selected is not null;
 
+    /// <summary>Raised when a comparison ends, so a saved project can record how it went.</summary>
+    public event EventHandler<ProjectRun>? RunFinished;
+
     public async Task RunAsync(CompareRequest request)
     {
         _lastRequest = request;
@@ -147,14 +151,20 @@ public sealed partial class SchemaCompareViewModel : ObservableObject
                 token);
 
             Load(result);
+            var differences = DifferentCount + SourceOnlyCount + TargetOnlyCount;
+            RunFinished?.Invoke(this, differences == 0
+                ? RunReport.Now(RunOutcome.Identical, "Identical")
+                : RunReport.Now(RunOutcome.Different, RunReport.Count(differences, "difference")));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             StatusText = "Comparison cancelled.";
+            RunFinished?.Invoke(this, RunReport.Now(RunOutcome.Cancelled, "Cancelled"));
         }
         catch (Exception ex)
         {
             StatusText = $"Comparison failed: {ex.Message}";
+            RunFinished?.Invoke(this, RunReport.Now(RunOutcome.Failed, "Failed"));
         }
         finally
         {

@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DeltaBridge.Core.Projects;
 using DeltaBridge.Core.Transfer;
 
 namespace DeltaBridge.App.ViewModels;
@@ -249,11 +250,17 @@ public sealed partial class TransferViewModel : ObservableObject
                     ? string.Create(CultureInfo.CurrentCulture, $"Completed: {result.RowsCopied:N0} rows in {result.Elapsed.TotalSeconds:0.0} s.")
                     : $"{result.Failed} of {selected.Count} tables failed and were rolled back. See the log.";
             StatusText = ResultText;
+            RunFinished?.Invoke(this, result.Cancelled
+                ? RunReport.Now(RunOutcome.Cancelled, "Cancelled")
+                : result.Succeeded
+                    ? RunReport.Now(RunOutcome.Completed, string.Create(CultureInfo.CurrentCulture, $"Transferred {result.RowsCopied:N0} rows"))
+                    : RunReport.Now(RunOutcome.Failed, RunReport.Count(result.Failed, "table") + " failed"));
         }
         catch (Exception ex)
         {
             ResultText = $"Transfer failed: {ex.Message}";
             StatusText = ResultText;
+            RunFinished?.Invoke(this, RunReport.Now(RunOutcome.Failed, "Failed"));
         }
         finally
         {
@@ -269,6 +276,9 @@ public sealed partial class TransferViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
     private void Cancel() => _cancellation?.Cancel();
+
+    /// <summary>Raised when a transfer ends, so a saved project can record how it went.</summary>
+    public event EventHandler<ProjectRun>? RunFinished;
 
     /// <summary>Raised to compare the rows of the tables the last run copied.</summary>
     public event EventHandler<IReadOnlyCollection<Core.Model.ObjectName>>? VerifyRequested;

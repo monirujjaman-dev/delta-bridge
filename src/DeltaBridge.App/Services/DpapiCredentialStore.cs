@@ -14,8 +14,7 @@ public sealed class DpapiCredentialStore : ICredentialStore
 {
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("DeltaBridge.Credentials.v1");
 
-    private readonly string _folder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeltaBridge", "credentials");
+    private readonly string _folder = Path.Combine(AppPaths.Root, "credentials");
 
     public string? GetPassword(Guid profileId)
     {
@@ -41,7 +40,13 @@ public sealed class DpapiCredentialStore : ICredentialStore
         File.WriteAllBytes(PathFor(profileId), ProtectedData.Protect(Encoding.UTF8.GetBytes(password), Entropy, DataProtectionScope.CurrentUser));
     }
 
-    public void DeletePassword(Guid profileId) => File.Delete(PathFor(profileId));
+    public void DeletePassword(Guid profileId)
+    {
+        if (Directory.Exists(_folder))
+        {
+            File.Delete(PathFor(profileId));
+        }
+    }
 
     private string PathFor(Guid profileId) => Path.Combine(_folder, $"{profileId:N}.bin");
 }
